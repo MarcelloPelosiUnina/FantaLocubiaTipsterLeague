@@ -1,1 +1,6 @@
-{"players":[],"bets":[]}
+{
+  "players": [
+    {"id":"marcello","name":"Marcello","pinHash":"821c3e581e9e8cdc5b1f5abe52848cce8196f37f6310c6d5a6697977005bf252","createdAt":"2026-12-02T20:49:03.932Z"}
+  ],
+  "bets": []
+}
