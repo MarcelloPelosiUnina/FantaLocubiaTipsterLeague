@@ -1,0 +1,31 @@
+# Scarica quote e risultati da The Odds API e aggiorna data/matches.json.
+# Gira ogni 30 minuti, ma lo script chiama l'API solo quando serve.
+# Serve il secret ODDS_API_KEY (Settings → Secrets and variables → Actions).
+name: Aggiorna quote e risultati
+
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# Mai due aggiornamenti insieme: il secondo aspetta che il primo finisca
+concurrency:
+  group: aggiorna
+  cancel-in-progress: false
+
+jobs:
+  aggiorna:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: node scripts/aggiorna.mjs
+        env:
+          ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
