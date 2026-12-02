@@ -2,7 +2,8 @@
   "players": [
     {"id":"marcello","name":"Marcello","pinHash":"821c3e581e9e8cdc5b1f5abe52848cce8196f37f6310c6d5a6697977005bf252","createdAt":"2026-12-02T20:49:03.932Z"},
     {"id":"della-c","name":"Della C","pinHash":"e942464b83b16ae360abdfeb29c8c9ded4fb196f32fdac20b13ca20b1384421f","createdAt":"2026-12-02T20:52:33.730Z"},
-    {"id":"biancone","name":"Biancone","pinHash":"536256aef65dc7f590de3e2c3be392782026528ca926f9e4067d5b92464b363d","createdAt":"2026-12-02T21:01:48.547Z"}
+    {"id":"biancone","name":"Biancone","pinHash":"536256aef65dc7f590de3e2c3be392782026528ca926f9e4067d5b92464b363d","createdAt":"2026-12-02T21:01:48.547Z"},
+    {"id":"michelangelo","name":"Michelangelo","pinHash":"7f0631c4e218d63d889c090b4ddb49c40c24392396987714f33cf1a7696b8864","createdAt":"2026-12-02T21:02:51.654Z"}
   ],
   "bets": [
     {"id":"marcello__7d32e6e9bbd769e7d505467971c4d7ca","playerId":"marcello","playerName":"Marcello","matchId":"7d32e6e9bbd769e7d505467971c4d7ca","market":"totals","pick":"under","line":2.5,"stake":5,"odds":2.36,"placedAt":"2026-12-02T20:49:33.616Z","updatedAt":"2026-12-02T20:49:33.616Z"}
