@@ -8,7 +8,7 @@ export default {
 
   // Il repository GitHub dei dati, scritto come 'utente/repository'.
   // Lasciandolo vuoto ('') i dati restano sul singolo telefono: va bene solo per provare.
-  repo: '',
+  repo: 'MarcelloPelosiUnina/FantaLocubiaTipsterLeague',
 
   // Il ramo del repository dove stanno i dati. Di solito non va cambiato.
   branch: 'main',
