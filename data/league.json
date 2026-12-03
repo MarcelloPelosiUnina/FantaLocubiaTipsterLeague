@@ -5,7 +5,8 @@
     {"id":"biancone","name":"Biancone","pinHash":"536256aef65dc7f590de3e2c3be392782026528ca926f9e4067d5b92464b363d","createdAt":"2026-12-02T21:01:48.547Z"},
     {"id":"michelangelo","name":"Michelangelo","pinHash":"7f0631c4e218d63d889c090b4ddb49c40c24392396987714f33cf1a7696b8864","createdAt":"2026-12-02T21:02:51.654Z"},
     {"id":"christian","name":"Christian","pinHash":"a3ad3f6ed7201d5f9b3a87cbb4bfb2f2ea335e74b5a462fcb39a207a716c7789","createdAt":"2026-12-02T21:08:35.139Z"},
-    {"id":"guido","name":"Guido","pinHash":"e853e294828ed0da6d28b278be799ab416666c2936d4ecf193ecf61cf24cbab1","createdAt":"2026-12-03T11:23:47.365Z"}
+    {"id":"guido","name":"Guido","pinHash":"e853e294828ed0da6d28b278be799ab416666c2936d4ecf193ecf61cf24cbab1","createdAt":"2026-12-03T11:23:47.365Z"},
+    {"id":"sugo-sandro","name":"Sugo sandro","pinHash":"beaecb30d253e8e544126d8e9b2c032d7028bcdd8373e95016ef8a5ec5147eea","createdAt":"2026-12-03T12:56:29.110Z"}
   ],
   "bets": [
     {"id":"marcello__7d32e6e9bbd769e7d505467971c4d7ca","playerId":"marcello","playerName":"Marcello","matchId":"7d32e6e9bbd769e7d505467971c4d7ca","market":"totals","pick":"under","line":2.5,"stake":5,"odds":2.36,"placedAt":"2026-12-02T20:49:33.616Z","updatedAt":"2026-12-02T20:49:33.616Z"},
