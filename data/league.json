@@ -60,6 +60,7 @@
     {"id":"della-c__7a3763ed676aa657abff78f841bb851c","playerId":"della-c","playerName":"Della C","matchId":"7a3763ed676aa657abff78f841bb851c","market":"totals","pick":"over","line":2.5,"stake":1,"odds":1.82,"placedAt":"2026-12-04T19:06:45.409Z","updatedAt":"2026-12-04T19:06:45.409Z"},
     {"id":"razvan__7a3763ed676aa657abff78f841bb851c","playerId":"razvan","playerName":"razvan","matchId":"7a3763ed676aa657abff78f841bb851c","market":"h2h","pick":"draw","line":null,"stake":1,"odds":3.72,"placedAt":"2026-12-04T19:07:00.371Z","updatedAt":"2026-12-04T19:07:00.371Z"},
     {"id":"razvan__11e1b8546651036ec5c70eb8e91bb622","playerId":"razvan","playerName":"razvan","matchId":"11e1b8546651036ec5c70eb8e91bb622","market":"h2h","pick":"draw","line":null,"stake":1,"odds":5.22,"placedAt":"2026-12-04T19:07:27.546Z","updatedAt":"2026-12-04T19:07:27.546Z"},
-    {"id":"razvan__7d32e6e9bbd769e7d505467971c4d7ca","playerId":"razvan","playerName":"razvan","matchId":"7d32e6e9bbd769e7d505467971c4d7ca","market":"h2h","pick":"draw","line":null,"stake":1,"odds":5.48,"placedAt":"2026-12-04T19:07:42.134Z","updatedAt":"2026-12-04T19:07:42.134Z"}
+    {"id":"razvan__7d32e6e9bbd769e7d505467971c4d7ca","playerId":"razvan","playerName":"razvan","matchId":"7d32e6e9bbd769e7d505467971c4d7ca","market":"h2h","pick":"draw","line":null,"stake":1,"odds":5.48,"placedAt":"2026-12-04T19:07:42.134Z","updatedAt":"2026-12-04T19:07:42.134Z"},
+    {"id":"razvan__a57d8cacc423d2a63545b240790dcdba","playerId":"razvan","playerName":"razvan","matchId":"a57d8cacc423d2a63545b240790dcdba","market":"totals","pick":"over","line":2.5,"stake":1,"odds":1.5,"placedAt":"2026-12-04T19:07:51.109Z","updatedAt":"2026-12-04T19:07:51.109Z"}
   ]
 }
