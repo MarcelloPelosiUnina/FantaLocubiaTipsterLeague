@@ -62,6 +62,7 @@
     {"id":"razvan__11e1b8546651036ec5c70eb8e91bb622","playerId":"razvan","playerName":"razvan","matchId":"11e1b8546651036ec5c70eb8e91bb622","market":"h2h","pick":"draw","line":null,"stake":1,"odds":5.22,"placedAt":"2026-12-04T19:07:27.546Z","updatedAt":"2026-12-04T19:07:27.546Z"},
     {"id":"razvan__7d32e6e9bbd769e7d505467971c4d7ca","playerId":"razvan","playerName":"razvan","matchId":"7d32e6e9bbd769e7d505467971c4d7ca","market":"h2h","pick":"draw","line":null,"stake":1,"odds":5.48,"placedAt":"2026-12-04T19:07:42.134Z","updatedAt":"2026-12-04T19:07:42.134Z"},
     {"id":"razvan__a57d8cacc423d2a63545b240790dcdba","playerId":"razvan","playerName":"razvan","matchId":"a57d8cacc423d2a63545b240790dcdba","market":"totals","pick":"over","line":2.5,"stake":1,"odds":1.5,"placedAt":"2026-12-04T19:07:51.109Z","updatedAt":"2026-12-04T19:07:51.109Z"},
-    {"id":"razvan__b179b898dfd55412a2e75dfe42752adc","playerId":"razvan","playerName":"razvan","matchId":"b179b898dfd55412a2e75dfe42752adc","market":"h2h","pick":"draw","line":null,"stake":1,"odds":3.44,"placedAt":"2026-12-04T19:08:01.837Z","updatedAt":"2026-12-04T19:08:01.837Z"}
+    {"id":"razvan__b179b898dfd55412a2e75dfe42752adc","playerId":"razvan","playerName":"razvan","matchId":"b179b898dfd55412a2e75dfe42752adc","market":"h2h","pick":"draw","line":null,"stake":1,"odds":3.44,"placedAt":"2026-12-04T19:08:01.837Z","updatedAt":"2026-12-04T19:08:01.837Z"},
+    {"id":"razvan__e14f8c52d44db0f33abb0c108145fb09","playerId":"razvan","playerName":"razvan","matchId":"e14f8c52d44db0f33abb0c108145fb09","market":"h2h","pick":"away","line":null,"stake":1,"odds":5.03,"placedAt":"2026-12-04T19:08:09.295Z","updatedAt":"2026-12-04T19:08:09.295Z"}
   ]
 }
