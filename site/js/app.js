@@ -29,6 +29,7 @@ const state = {
   slip: null, // { matchId, market, pick, stake, error, busy }
   auth: null, // { tab: 'login' | 'register', forBet, error, busy, pin, name }
   result: null, // risultato a mano: { matchId, confirmVoid, error, busy }
+  cancel: null, // conferma per annullare la propria giocata: { matchId, busy }
   flash: null, // { kind: 'ok' | 'error', text }
   filter: 'all', // classifica: 'all' o id della giornata
   demoBusy: false,
@@ -159,6 +160,27 @@ async function placeBet() {
   await refresh();
 }
 
+async function cancelBet(matchId) {
+  const op = state.cancel;
+  if (op.busy) return;
+  const match = findMatch(matchId);
+  // già iniziata per l'orologio del telefono: inutile scrivere (e poi ripristinare) su GitHub
+  if (Date.now() >= Date.parse(match.commence)) {
+    state.cancel = null;
+    return flash('error', 'La partita è già iniziata: la giocata non si può più annullare.');
+  }
+  start(op);
+  const res = await store.cancelBet(myBet(matchId).id, state.session, match);
+  state.cancel = null;
+  // l'errore va nell'avviso: dopo il calcio d'inizio il riquadro della conferma non c'è più
+  if (!res.ok) {
+    focusTarget = `#cancel-ask-${matchId}`;
+    return flash('error', res.error);
+  }
+  flash('ok', `Giocata annullata: ${match.home}–${match.away}.`);
+  await refresh();
+}
+
 // ---------------------------------------------------------------------------
 // Entra / Registrati / Esci
 // ---------------------------------------------------------------------------
@@ -210,7 +232,7 @@ function pinSeen() {
 
 function logout() {
   clearSession();
-  state.session = state.result = null;
+  state.session = state.result = state.cancel = null;
   flash('ok', 'Sei uscito. Per giocare di nuovo tocca «Entra».');
 }
 
@@ -270,6 +292,15 @@ const ACTIONS = {
   }),
   'void-cancel': () => update(() => (state.result.confirmVoid = false)),
   'void-confirm': ({ match }) => saveResult(match, 'void'),
+  'cancel-ask': ({ match }) => update(() => {
+    state.cancel = { matchId: match, busy: false };
+    focusTarget = `#cancel-yes-${match}`;
+  }),
+  'cancel-no': ({ match }) => update(() => {
+    state.cancel = null;
+    focusTarget = `#cancel-ask-${match}`;
+  }),
+  'cancel-confirm': ({ match }) => cancelBet(match),
 };
 
 root.addEventListener('click', (e) => {
@@ -302,7 +333,7 @@ window.addEventListener('hashchange', () => {
   if (acceptInvite()) return location.reload(); // invito aperto con il sito già aperto
   const prev = state.route.name;
   state.route = parseRoute(location.hash);
-  state.result = null;
+  state.result = state.cancel = null;
   render();
   window.scrollTo(0, 0);
   // cambiando sezione il lettore di schermo riparte dal contenuto nuovo

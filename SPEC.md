@@ -274,6 +274,26 @@ che si "riempiono" come un segno a penna, verde campo unico accento, rosso solo 
 automatico. Solo font di sistema. Prima il telefono (390 px), massimo ~720 px, barra di navigazione in basso
 su telefono. Bersagli ≥ 44 px, focus visibile, contrasto AA, `prefers-reduced-motion`.
 
+## Annullare una giocata (aggiunta del 4 dicembre 2026, con la lega già in corso)
+
+Chi ha giocato può **annullare la propria giocata fino al calcio d'inizio**, con la stessa regola ferma delle
+giocate: dopo l'inizio non si annulla più, nemmeno spostando l'orologio del telefono.
+
+- **Store**: `store.cancelBet(betId, session, match) -> { ok } | { ok:false, error }`. Toglie la giocata da
+  `data/league.json` (commit «Giocata annullata: Mario, Inter–Milan»). Controlli come `placeBet`: giocatore
+  esistente e `pinHash` della sessione coincidente; giocata inesistente → «Non c'è nessuna giocata da annullare:
+  ricarica la pagina.». Poi l'orario del commit (orologio di GitHub): se `time >= commence` l'annullamento è
+  tardivo, quindi la giocata si **rimette** subito com'era (commit «Annullamento tardivo respinto: …») e si
+  risponde «La partita è già iniziata: la giocata non si può più annullare.».
+  `placeBet` e `cancelBet` condividono la stessa funzione interna (scrivi, controlla l'orario, ripristina).
+- **Interfaccia**: nel riquadro «La tua giocata» di una partita ancora da giocare, un pulsante discreto
+  «Annulla giocata». Toccandolo compare la conferma nello stesso riquadro («Annullare la giocata?» con
+  «Sì, annulla» e «No»), come per l'annullamento di una partita. Riuscito: avviso «Giocata annullata: Casa–Ospite.»
+  e ricarica. Il pulsante non c'è dopo il calcio d'inizio (il ridisegno ogni 30 s lo toglie), in sola lettura e
+  per le giocate altrui. Dopo l'annullamento si può giocare di nuovo la stessa partita.
+- **Regole**: una riga che dice che la giocata si può cambiare o annullare fino al calcio d'inizio.
+- **Dati**: nessun campo nuovo; i file `data/*.json` già in uso restano validi.
+
 ## Da eliminare
 
 `apps-script/`, `tests/appsscript.test.js`, `site/js/core/oddsapi.js`, `tests/oddsapi.test.js`,

@@ -381,6 +381,9 @@ main:focus { outline: none; }
 .mybet-k { color: var(--green); font: 700 15px/1.2 var(--font-cond); }
 .mybet-v { flex: 1 1 12em; min-width: 0; }
 .mybet-pot { color: var(--muted); font: 400 13px/1.3 var(--font-mono); white-space: nowrap; }
+/* «Annulla giocata» in fondo a destra: bersaglio di 44 px senza allungare il riquadro */
+.mybet-cancel { margin: -8px -8px -8px auto; }
+.mybet .confirm { flex: 1 1 100%; margin: 4px 0 2px; padding: 10px 0 0; border-top: 1px dashed var(--hair); background: none; }
 .stamp {
   display: inline-block;
   padding: 3px 7px 2px;

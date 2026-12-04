@@ -131,6 +131,25 @@ const tell = (res) => (res.ok ? res : fail(MESSAGES[res.error] ?? res.error));
 export function createStore({ files }) {
   let labels = new Map(); // matchId -> «Casa–Ospite», per i messaggi dei commit
 
+  /** Comune a placeBet e cancelBet: scrive change(league, giocata betId attuale) col commit `message`, poi
+   *  decide l'orologio di GitHub: una scrittura arrivata dopo il calcio d'inizio si disfa subito (commit
+   *  `undo`), rimettendo la giocata com'era o togliendola se non c'era, e si risponde con l'errore `late`. */
+  async function writeBet(playerId, betId, session, match, change, { message, undo, late }) {
+    let previous; // la giocata com'era, per poterla ripristinare
+    const res = await updateFile(files, LEAGUE, (league) => {
+      const player = league.players.find((p) => p.id === playerId);
+      if (!player?.pinHash || player.pinHash !== session.pinHash) return 'Nome o PIN non più validi: esci e rientra.';
+      previous = league.bets.find((b) => b.id === betId);
+      return change(league, previous);
+    }, message);
+    if (!res.ok) return tell(res);
+    if (Date.parse(res.time) < Date.parse(match.commence)) return { ok: true };
+    await updateFile(files, LEAGUE, (league) => {
+      league.bets = league.bets.filter((b) => b.id !== betId).concat(previous ?? []);
+    }, undo);
+    return fail(late);
+  }
+
   return {
     /** Giocatori senza pinHash; contano solo le giocate fatte prima del calcio d'inizio. */
     async load() {
@@ -181,25 +200,34 @@ export function createStore({ files }) {
       return { ok: true, session: { playerId: player.id, playerName: player.name, pinHash } };
     },
 
-    /** bet = buildBet(...) su `match`; sostituisce la giocata con lo stesso id. Sull'orario decide
-     *  l'orologio di GitHub: una scrittura arrivata dopo il calcio d'inizio si annulla subito. */
+    /** bet = buildBet(...) su `match`; sostituisce la giocata con lo stesso id. Dopo il calcio d'inizio
+     *  (orologio di GitHub) la giocata si annulla subito. */
     async placeBet(bet, session, match) {
       const game = `${match.home}–${match.away}`;
-      let previous; // la giocata sostituita, per poterla ripristinare
-      const res = await updateFile(files, LEAGUE, (league) => {
-        const player = league.players.find((p) => p.id === bet.playerId);
-        if (!player?.pinHash || player.pinHash !== session.pinHash) return 'Nome o PIN non più validi: esci e rientra.';
+      return writeBet(bet.playerId, bet.id, session, match, (league) => {
         const i = league.bets.findIndex((b) => b.id === bet.id);
-        previous = league.bets[i];
         if (i >= 0) league.bets[i] = bet;
         else league.bets.push(bet);
-      }, `Giocata di ${session.playerName}: ${game}`);
-      if (!res.ok) return tell(res);
-      if (Date.parse(res.time) < Date.parse(match.commence)) return { ok: true };
-      await updateFile(files, LEAGUE, (league) => {
-        league.bets = league.bets.filter((b) => b.id !== bet.id).concat(previous ?? []);
-      }, `Giocata tardiva annullata: ${session.playerName}, ${game}`);
-      return fail('La partita è già iniziata: i pronostici sono chiusi.');
+      }, {
+        message: `Giocata di ${session.playerName}: ${game}`,
+        undo: `Giocata tardiva annullata: ${session.playerName}, ${game}`,
+        late: 'La partita è già iniziata: i pronostici sono chiusi.',
+      });
+    },
+
+    /** Toglie la propria giocata betId su `match`. Dopo il calcio d'inizio (orologio di GitHub)
+     *  la giocata si rimette subito com'era. */
+    async cancelBet(betId, session, match) {
+      const game = `${match.home}–${match.away}`;
+      return writeBet(session.playerId, betId, session, match, (league, mine) => {
+        // anche quella di un altro: per chi chiede non c'è
+        if (mine?.playerId !== session.playerId) return "Non c'è nessuna giocata da annullare: ricarica la pagina.";
+        league.bets.splice(league.bets.indexOf(mine), 1);
+      }, {
+        message: `Giocata annullata: ${session.playerName}, ${game}`,
+        undo: `Annullamento tardivo respinto: ${session.playerName}, ${game}`,
+        late: 'La partita è già iniziata: la giocata non si può più annullare.',
+      });
     },
 
     /** Risultato inserito a mano: { home, away } (gol interi ≥ 0) oppure 'void' (partita annullata). */

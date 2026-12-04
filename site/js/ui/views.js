@@ -182,13 +182,25 @@ function match(m, state, c) {
       h('span', { class: `phase phase-${phase}` }, PHASE[phase])),
     h('h3', { class: 'teams', id: `m-${m.id}` }, team(m.home, score?.home), h('span', { class: 'sr-only' }, ' contro '), team(m.away, score?.away)),
     phase === 'upcoming' && oddsGrid(m, mine, slip),
-    mine && h('p', { class: 'mybet' },
+    mine && h('div', { class: 'mybet' },
       h('span', { class: 'mybet-k' }, 'La tua giocata'),
       h('span', { class: 'mybet-v' }, betText(mine, m)),
-      phase === 'upcoming' ? ifWins(mine) : stamp(settleBet(mine, m))),
+      phase === 'upcoming' ? ifWins(mine) : stamp(settleBet(mine, m)),
+      phase === 'upcoming' && !c.readOnly && cancelBlock(m, state.cancel)),
     crowd(m, phase, c),
     slip && slipView(m, slip, mine, state, c),
     phase === 'awaiting' && c.admin && c.stale.has(m.id) && resultBlock(m, state.result, c));
+}
+
+/** «Annulla giocata» sulla propria giocata, con la conferma nello stesso riquadro. */
+function cancelBlock(m, cancel) {
+  if (cancel?.matchId !== m.id) {
+    return button('Annulla giocata', { class: 'btn-link mybet-cancel', id: `cancel-ask-${m.id}`, 'data-action': 'cancel-ask', 'data-match': m.id });
+  }
+  return h('div', { class: 'confirm', role: 'group', 'aria-label': 'Conferma annullamento della giocata' },
+    h('p', null, 'Annullare la giocata?'),
+    button(cancel.busy ? 'Annullo…' : 'Sì, annulla', { class: 'btn-danger', id: `cancel-yes-${m.id}`, 'data-action': 'cancel-confirm', 'data-match': m.id, 'aria-disabled': cancel.busy && 'true' }),
+    button('No', { class: 'btn-ghost', 'data-action': 'cancel-no', 'data-match': m.id }));
 }
 
 function oddsGrid(m, mine, slip) {
@@ -442,7 +454,7 @@ function rules(state, c) {
     section('La quota resta quella del momento',
       'Quando giochi, la quota del momento viene scritta sulla tua giocata e non cambia più, anche se poi i bookmaker la spostano. Fino al calcio d’inizio puoi cambiare scelta o puntata: in quel caso vale la quota del momento in cui cambi.'),
     section('Si chiude al calcio d’inizio',
-      'Al calcio d’inizio le giocate si chiudono. Conta l’orologio di GitHub, non quello del telefono: una giocata arrivata dopo viene annullata. Prima si vede solo quante persone hanno giocato una partita; dopo, chi ha giocato cosa e a che quota.'),
+      'Fino al calcio d’inizio puoi cambiare la tua giocata o annullarla («Annulla giocata»). Al calcio d’inizio le giocate si chiudono. Conta l’orologio di GitHub, non quello del telefono: una giocata arrivata dopo viene annullata. Prima si vede solo quante persone hanno giocato una partita; dopo, chi ha giocato cosa e a che quota.'),
     section('La classifica',
       `Se vinci guadagni la puntata per la quota meno uno: 3 unità a 2,10 fanno ${formatUnits(potentialProfit(3, 2.1))}. Se perdi, perdi la puntata. Partita annullata: giocata nulla, zero.`,
       'Vince chi ha il profitto più alto. A parità conta lo yield, cioè il profitto diviso per le unità puntate, poi il numero di giocate vinte. C’è anche la classifica della singola giornata.'),

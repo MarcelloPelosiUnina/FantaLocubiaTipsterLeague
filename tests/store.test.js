@@ -22,6 +22,17 @@ const bet = (playerId, more = {}) => ({
 });
 const LATE = { ok: false, error: 'La partita è già iniziata: i pronostici sono chiusi.' };
 
+/** Raccoglie i messaggi dei commit che lo store chiede a `files`. */
+function commits(files) {
+  const messages = [];
+  const write = files.write;
+  files.write = (path, data, sha, message) => {
+    messages.push(message);
+    return write(path, data, sha, message);
+  };
+  return messages;
+}
+
 describe('createGithubFiles', () => {
   const make = (fetch, token = 'tok') => createGithubFiles({ repo: 'u/r', branch: 'main', token, fetch });
   const status = (code, body = {}) => async () => new Response(JSON.stringify(body), { status: code });
@@ -209,6 +220,41 @@ for (const [name, make] of Object.entries(backends)) {
       assert.deepEqual(await store.placeBet(bet('mario', { pick: 'away', odds: 4.2 }), MARIO_S, MATCH), LATE);
       assert.deepEqual(await store.placeBet(bet('luigi'), LUIGI_S, MATCH), LATE);
       assert.deepEqual(await bets(), [bet('mario')]);
+    });
+
+    test('cancelBet: in tempo la giocata si toglie, e la partita si può rigiocare', async () => {
+      const { files, store, bets, setTime } = await setup({ players: [MARIO, LUIGI], bets: [bet('mario'), bet('luigi')] });
+      const messages = commits(files);
+      setTime('2026-12-05T19:44:59Z');
+      assert.deepEqual(await store.cancelBet('mario__m1', MARIO_S, MATCH), { ok: true });
+      assert.deepEqual(await bets(), [bet('luigi')]);
+      assert.deepEqual(messages, ['Giocata annullata: Mario, Inter–Milan']);
+      const again = bet('mario', { pick: 'away', odds: 4.2, placedAt: '2026-12-05T19:00:00Z', updatedAt: '2026-12-05T19:00:00Z' });
+      assert.deepEqual(await store.placeBet(again, MARIO_S, MATCH), { ok: true });
+      assert.deepEqual((await store.load()).bets, [bet('luigi'), again]);
+    });
+
+    test('cancelBet: decide l\'orario della scrittura; tardivo -> giocata rimessa com\'era', async () => {
+      const { files, store, bets, setTime } = await setup({ players: [MARIO, LUIGI], bets: [bet('mario')] });
+      const messages = commits(files);
+      setTime(KICKOFF);
+      const late = { ok: false, error: 'La partita è già iniziata: la giocata non si può più annullare.' };
+      assert.deepEqual(await store.cancelBet('mario__m1', MARIO_S, MATCH), late);
+      assert.deepEqual(await bets(), [bet('mario')]);
+      assert.deepEqual(messages, ['Giocata annullata: Mario, Inter–Milan', 'Annullamento tardivo respinto: Mario, Inter–Milan']);
+      assert.deepEqual((await store.load()).bets, [bet('mario')]);
+    });
+
+    test('cancelBet: PIN non coincidente, giocata inesistente o altrui -> rifiutato, nulla scritto', async () => {
+      const { files, store, bets } = await setup({ players: [MARIO, LUIGI], bets: [bet('mario')] });
+      const messages = commits(files);
+      const wrong = await store.cancelBet('mario__m1', { ...MARIO_S, pinHash: sha('mario:0000') }, MATCH);
+      assert.deepEqual(wrong, { ok: false, error: 'Nome o PIN non più validi: esci e rientra.' });
+      const none = { ok: false, error: "Non c'è nessuna giocata da annullare: ricarica la pagina." };
+      assert.deepEqual(await store.cancelBet('luigi__m1', LUIGI_S, MATCH), none);
+      assert.deepEqual(await store.cancelBet('mario__m1', LUIGI_S, MATCH), none);
+      assert.deepEqual(await bets(), [bet('mario')]);
+      assert.deepEqual(messages, []);
     });
 
     test('saveResult: risultato e partita annullata', async () => {
