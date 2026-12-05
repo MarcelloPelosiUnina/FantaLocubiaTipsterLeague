@@ -78,6 +78,7 @@
     {"id":"biancone__b179b898dfd55412a2e75dfe42752adc","playerId":"biancone","playerName":"Biancone","matchId":"b179b898dfd55412a2e75dfe42752adc","market":"totals","pick":"over","line":2.5,"stake":2,"odds":1.73,"placedAt":"2026-12-05T12:41:56.679Z","updatedAt":"2026-12-05T12:41:56.679Z"},
     {"id":"biancone__e14f8c52d44db0f33abb0c108145fb09","playerId":"biancone","playerName":"Biancone","matchId":"e14f8c52d44db0f33abb0c108145fb09","market":"h2h","pick":"home","line":null,"stake":3,"odds":1.64,"placedAt":"2026-12-05T12:42:08.255Z","updatedAt":"2026-12-05T12:42:08.255Z"},
     {"id":"pipucho__a57d8cacc423d2a63545b240790dcdba","playerId":"pipucho","playerName":"Pipucho","matchId":"a57d8cacc423d2a63545b240790dcdba","market":"h2h","pick":"away","line":null,"stake":5,"odds":1.43,"placedAt":"2026-12-05T13:46:48.352Z","updatedAt":"2026-12-05T13:46:48.352Z"},
-    {"id":"della-c__388c70bbc3bc49af4a2245b4caebd730","playerId":"della-c","playerName":"Della C","matchId":"388c70bbc3bc49af4a2245b4caebd730","market":"h2h","pick":"away","line":null,"stake":1,"odds":3.41,"placedAt":"2026-12-05T23:20:03.321Z","updatedAt":"2026-12-05T23:20:03.321Z"}
+    {"id":"della-c__388c70bbc3bc49af4a2245b4caebd730","playerId":"della-c","playerName":"Della C","matchId":"388c70bbc3bc49af4a2245b4caebd730","market":"h2h","pick":"away","line":null,"stake":1,"odds":3.41,"placedAt":"2026-12-05T23:20:03.321Z","updatedAt":"2026-12-05T23:20:03.321Z"},
+    {"id":"della-c__b179b898dfd55412a2e75dfe42752adc","playerId":"della-c","playerName":"Della C","matchId":"b179b898dfd55412a2e75dfe42752adc","market":"h2h","pick":"away","line":null,"stake":1,"odds":3.23,"placedAt":"2026-12-05T23:20:26.637Z","updatedAt":"2026-12-05T23:20:26.637Z"}
   ]
 }
