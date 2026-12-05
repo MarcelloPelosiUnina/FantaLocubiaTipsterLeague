@@ -8,7 +8,7 @@
     {"id":"guido","name":"Guido","pinHash":"e853e294828ed0da6d28b278be799ab416666c2936d4ecf193ecf61cf24cbab1","createdAt":"2026-12-03T11:23:47.365Z"},
     {"id":"sugo-sandro","name":"Sugo sandro","pinHash":"beaecb30d253e8e544126d8e9b2c032d7028bcdd8373e95016ef8a5ec5147eea","createdAt":"2026-12-03T12:56:29.110Z"},
     {"id":"pipucho","name":"Pipucho","pinHash":"3582642b4dbd7f901937e2e40eb142799ab1e3a733e9a2f381502c4f699dcb89","createdAt":"2026-12-04T19:04:38.344Z"},
-    {"id":"razvan","name":"razvan","pinHash":"f9e8cb9fee27118b16d5762b028eaf2add2fa77c6dc284dbada2bdd71eac9a71","createdAt":"2026-12-04T19:06:12.400Z"}
+    {"id":"razvan","name":"razvan","pinHash":"","createdAt":"2026-12-04T19:06:12.400Z"}
   ],
   "bets": [
     {"id":"marcello__7d32e6e9bbd769e7d505467971c4d7ca","playerId":"marcello","playerName":"Marcello","matchId":"7d32e6e9bbd769e7d505467971c4d7ca","market":"totals","pick":"under","line":2.5,"stake":5,"odds":2.36,"placedAt":"2026-12-02T20:49:33.616Z","updatedAt":"2026-12-02T20:49:33.616Z"},
