@@ -69,6 +69,7 @@
     {"id":"razvan__7b643abf36a551631acaae1f1a8e01f6","playerId":"razvan","playerName":"razvan","matchId":"7b643abf36a551631acaae1f1a8e01f6","market":"h2h","pick":"draw","line":null,"stake":1,"odds":3.85,"placedAt":"2026-12-04T19:08:35.664Z","updatedAt":"2026-12-04T19:08:35.664Z"},
     {"id":"razvan__388c70bbc3bc49af4a2245b4caebd730","playerId":"razvan","playerName":"razvan","matchId":"388c70bbc3bc49af4a2245b4caebd730","market":"h2h","pick":"draw","line":null,"stake":1,"odds":3.13,"placedAt":"2026-12-04T19:08:41.763Z","updatedAt":"2026-12-04T19:08:41.763Z"},
     {"id":"pipucho__7a3763ed676aa657abff78f841bb851c","playerId":"pipucho","playerName":"Pipucho","matchId":"7a3763ed676aa657abff78f841bb851c","market":"h2h","pick":"away","line":null,"stake":2,"odds":1.85,"placedAt":"2026-12-04T19:28:20.783Z","updatedAt":"2026-12-04T19:28:20.783Z"},
-    {"id":"biancone__a57d8cacc423d2a63545b240790dcdba","playerId":"biancone","playerName":"Biancone","matchId":"a57d8cacc423d2a63545b240790dcdba","market":"h2h","pick":"away","line":null,"stake":2,"odds":1.42,"placedAt":"2026-12-04T19:55:06.541Z","updatedAt":"2026-12-04T19:55:06.541Z"}
+    {"id":"biancone__a57d8cacc423d2a63545b240790dcdba","playerId":"biancone","playerName":"Biancone","matchId":"a57d8cacc423d2a63545b240790dcdba","market":"h2h","pick":"away","line":null,"stake":2,"odds":1.42,"placedAt":"2026-12-04T19:55:06.541Z","updatedAt":"2026-12-04T19:55:06.541Z"},
+    {"id":"biancone__11e1b8546651036ec5c70eb8e91bb622","playerId":"biancone","playerName":"Biancone","matchId":"11e1b8546651036ec5c70eb8e91bb622","market":"h2h","pick":"away","line":null,"stake":3,"odds":1.47,"placedAt":"2026-12-05T12:40:28.916Z","updatedAt":"2026-12-05T12:40:28.916Z"}
   ]
 }
