@@ -75,6 +75,7 @@
     {"id":"biancone__388c70bbc3bc49af4a2245b4caebd730","playerId":"biancone","playerName":"Biancone","matchId":"388c70bbc3bc49af4a2245b4caebd730","market":"h2h","pick":"home","line":null,"stake":2,"odds":2.24,"placedAt":"2026-12-05T12:41:08.459Z","updatedAt":"2026-12-05T12:41:08.459Z"},
     {"id":"biancone__7b643abf36a551631acaae1f1a8e01f6","playerId":"biancone","playerName":"Biancone","matchId":"7b643abf36a551631acaae1f1a8e01f6","market":"totals","pick":"under","line":2.5,"stake":1,"odds":2.64,"placedAt":"2026-12-05T12:41:20.577Z","updatedAt":"2026-12-05T12:41:20.577Z"},
     {"id":"biancone__7c5bfc26c8bcf7406d9ef8aa7dda19f1","playerId":"biancone","playerName":"Biancone","matchId":"7c5bfc26c8bcf7406d9ef8aa7dda19f1","market":"h2h","pick":"home","line":null,"stake":3,"odds":1.42,"placedAt":"2026-12-05T12:41:27.985Z","updatedAt":"2026-12-05T12:41:27.985Z"},
-    {"id":"biancone__b179b898dfd55412a2e75dfe42752adc","playerId":"biancone","playerName":"Biancone","matchId":"b179b898dfd55412a2e75dfe42752adc","market":"totals","pick":"over","line":2.5,"stake":2,"odds":1.73,"placedAt":"2026-12-05T12:41:56.679Z","updatedAt":"2026-12-05T12:41:56.679Z"}
+    {"id":"biancone__b179b898dfd55412a2e75dfe42752adc","playerId":"biancone","playerName":"Biancone","matchId":"b179b898dfd55412a2e75dfe42752adc","market":"totals","pick":"over","line":2.5,"stake":2,"odds":1.73,"placedAt":"2026-12-05T12:41:56.679Z","updatedAt":"2026-12-05T12:41:56.679Z"},
+    {"id":"biancone__e14f8c52d44db0f33abb0c108145fb09","playerId":"biancone","playerName":"Biancone","matchId":"e14f8c52d44db0f33abb0c108145fb09","market":"h2h","pick":"home","line":null,"stake":3,"odds":1.64,"placedAt":"2026-12-05T12:42:08.255Z","updatedAt":"2026-12-05T12:42:08.255Z"}
   ]
 }
