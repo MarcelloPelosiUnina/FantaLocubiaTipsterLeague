@@ -1,5 +1,5 @@
 {
-  "oddsFetchedAt": "2026-12-08T16:04:17Z",
+  "oddsFetchedAt": "2026-12-09T01:58:07Z",
   "scoresFetchedAt": "2026-12-08T04:43:22Z",
   "matches": [
     {"id":"7a3763ed676aa657abff78f841bb851c","home":"Bologna","away":"AS Roma","commence":"2026-12-04T19:45:00Z","status":"finished","score":{"home":1,"away":0},"odds":{"h2h":{"home":4.28,"draw":3.56,"away":1.85},"totals":{"line":2.5,"over":1.82,"under":1.99}}},
@@ -12,15 +12,15 @@
     {"id":"c392b1fa1b32963c5daf3a415a0dfc2a","home":"AC Milan","away":"Parma","commence":"2026-12-06T19:45:00Z","status":"finished","score":{"home":1,"away":0},"odds":{"h2h":{"home":1.27,"draw":5.83,"away":10.55},"totals":{"line":2.5,"over":1.61,"under":2.28}}},
     {"id":"b179b898dfd55412a2e75dfe42752adc","home":"Venezia","away":"Sassuolo","commence":"2026-12-07T17:30:00Z","status":"finished","score":{"home":2,"away":1},"odds":{"h2h":{"home":2.32,"draw":3.28,"away":3.11},"totals":{"line":2.5,"over":1.9,"under":1.9}}},
     {"id":"e14f8c52d44db0f33abb0c108145fb09","home":"Fiorentina","away":"Cagliari","commence":"2026-12-07T19:45:00Z","status":"finished","score":{"home":3,"away":1},"odds":{"h2h":{"home":1.7,"draw":3.84,"away":4.81},"totals":{"line":2.5,"over":1.75,"under":2.07}}},
-    {"id":"1b63a3566be0565c98f62582f98a34e3","home":"Udinese","away":"Frosinone","commence":"2026-12-11T19:45:00Z","status":"scheduled","score":null,"odds":{"h2h":{"home":3.05,"draw":3.76,"away":2.13},"totals":{"line":2.5,"over":1.49,"under":2.64}}},
-    {"id":"e7d99229906cb5415e41b96f3e1319bc","home":"Cagliari","away":"Venezia","commence":"2026-12-12T14:00:00Z","status":"scheduled","score":null,"odds":{"h2h":{"home":2.52,"draw":3.25,"away":2.79},"totals":{"line":2.5,"over":1.99,"under":1.8}}},
-    {"id":"56d607f7a2c1f59158ac8ebddcad0d49","home":"Lecce","away":"Sassuolo","commence":"2026-12-12T17:00:00Z","status":"scheduled","score":null,"odds":{"h2h":{"home":2.57,"draw":3.41,"away":2.62},"totals":{"line":2.5,"over":1.8,"under":2}}},
-    {"id":"2b8890e5bd604e0c0a81a306d2e26db5","home":"Como","away":"Bologna","commence":"2026-12-12T19:45:00Z","status":"scheduled","score":null,"odds":{"h2h":{"home":1.56,"draw":4.04,"away":5.73},"totals":{"line":2.5,"over":1.74,"under":2.07}}},
+    {"id":"1b63a3566be0565c98f62582f98a34e3","home":"Udinese","away":"Frosinone","commence":"2026-12-11T19:45:00Z","status":"scheduled","score":null,"odds":{"h2h":{"home":3.09,"draw":3.75,"away":2.12},"totals":{"line":2.5,"over":1.49,"under":2.64}}},
+    {"id":"e7d99229906cb5415e41b96f3e1319bc","home":"Cagliari","away":"Venezia","commence":"2026-12-12T14:00:00Z","status":"scheduled","score":null,"odds":{"h2h":{"home":2.52,"draw":3.25,"away":2.78},"totals":{"line":2.5,"over":1.99,"under":1.8}}},
+    {"id":"56d607f7a2c1f59158ac8ebddcad0d49","home":"Lecce","away":"Sassuolo","commence":"2026-12-12T17:00:00Z","status":"scheduled","score":null,"odds":{"h2h":{"home":2.56,"draw":3.42,"away":2.62},"totals":{"line":2.5,"over":1.8,"under":2}}},
+    {"id":"2b8890e5bd604e0c0a81a306d2e26db5","home":"Como","away":"Bologna","commence":"2026-12-12T19:45:00Z","status":"scheduled","score":null,"odds":{"h2h":{"home":1.56,"draw":4.05,"away":5.73},"totals":{"line":2.5,"over":1.74,"under":2.07}}},
     {"id":"e13b3fcbc90c658c72551d15ac24dbff","home":"Lazio","away":"AS Roma","commence":"2026-12-13T11:30:00Z","status":"scheduled","score":null,"odds":{"h2h":{"home":3.45,"draw":3.57,"away":2.03},"totals":{"line":2.5,"over":1.59,"under":2.3}}},
-    {"id":"a58eaac8980a07528ed33f8cca1c581b","home":"Inter Milan","away":"Torino","commence":"2026-12-13T14:00:00Z","status":"scheduled","score":null,"odds":{"h2h":{"home":1.22,"draw":6.68,"away":10.87},"totals":{"line":2.5,"over":1.38,"under":3.04}}},
-    {"id":"f6f4ca507cfce97686f1805091e6e4d2","home":"Parma","away":"Fiorentina","commence":"2026-12-13T17:00:00Z","status":"scheduled","score":null,"odds":{"h2h":{"home":5.03,"draw":4.02,"away":1.63},"totals":{"line":2.5,"over":1.71,"under":2.1}}},
-    {"id":"39dfae8b536841370e74bd5579c9808b","home":"Napoli","away":"AC Milan","commence":"2026-12-13T19:45:00Z","status":"scheduled","score":null,"odds":{"h2h":{"home":2.27,"draw":3.39,"away":3.04},"totals":{"line":2.5,"over":1.81,"under":1.97}}},
-    {"id":"782e788027c3b83404872cc28710d661","home":"Atalanta BC","away":"Genoa","commence":"2026-12-14T17:30:00Z","status":"scheduled","score":null,"odds":{"h2h":{"home":1.8,"draw":3.77,"away":4.1},"totals":{"line":2.5,"over":1.7,"under":2.13}}},
-    {"id":"69e8360e54f526b39c6a48eb5082592d","home":"Juventus","away":"Monza","commence":"2026-12-14T19:45:00Z","status":"scheduled","score":null,"odds":{"h2h":{"home":1.39,"draw":4.74,"away":7.25},"totals":{"line":2.5,"over":1.68,"under":2.14}}}
+    {"id":"a58eaac8980a07528ed33f8cca1c581b","home":"Inter Milan","away":"Torino","commence":"2026-12-13T14:00:00Z","status":"scheduled","score":null,"odds":{"h2h":{"home":1.22,"draw":6.68,"away":10.84},"totals":{"line":2.5,"over":1.38,"under":3.04}}},
+    {"id":"f6f4ca507cfce97686f1805091e6e4d2","home":"Parma","away":"Fiorentina","commence":"2026-12-13T17:00:00Z","status":"scheduled","score":null,"odds":{"h2h":{"home":5.08,"draw":4.04,"away":1.62},"totals":{"line":2.5,"over":1.71,"under":2.1}}},
+    {"id":"39dfae8b536841370e74bd5579c9808b","home":"Napoli","away":"AC Milan","commence":"2026-12-13T19:45:00Z","status":"scheduled","score":null,"odds":{"h2h":{"home":2.27,"draw":3.38,"away":3.05},"totals":{"line":2.5,"over":1.81,"under":1.97}}},
+    {"id":"782e788027c3b83404872cc28710d661","home":"Atalanta BC","away":"Genoa","commence":"2026-12-14T17:30:00Z","status":"scheduled","score":null,"odds":{"h2h":{"home":1.8,"draw":3.78,"away":4.11},"totals":{"line":2.5,"over":1.7,"under":2.13}}},
+    {"id":"69e8360e54f526b39c6a48eb5082592d","home":"Juventus","away":"Monza","commence":"2026-12-14T19:45:00Z","status":"scheduled","score":null,"odds":{"h2h":{"home":1.4,"draw":4.75,"away":7.27},"totals":{"line":2.5,"over":1.68,"under":2.15}}}
   ]
 }
