@@ -101,6 +101,7 @@
     {"id":"marcello__1b63a3566be0565c98f62582f98a34e3","playerId":"marcello","playerName":"Marcello","matchId":"1b63a3566be0565c98f62582f98a34e3","market":"h2h","pick":"draw","line":null,"stake":2,"odds":3.67,"placedAt":"2026-12-11T16:24:38.469Z","updatedAt":"2026-12-11T16:24:38.469Z"},
     {"id":"marcello__e7d99229906cb5415e41b96f3e1319bc","playerId":"marcello","playerName":"Marcello","matchId":"e7d99229906cb5415e41b96f3e1319bc","market":"dc","pick":"1x","line":null,"stake":3,"odds":1.43,"placedAt":"2026-12-11T16:25:13.032Z","updatedAt":"2026-12-11T16:25:13.032Z"},
     {"id":"marcello__56d607f7a2c1f59158ac8ebddcad0d49","playerId":"marcello","playerName":"Marcello","matchId":"56d607f7a2c1f59158ac8ebddcad0d49","market":"totals","pick":"over","line":1.5,"stake":2,"odds":1.24,"placedAt":"2026-12-11T16:25:28.255Z","updatedAt":"2026-12-11T16:25:28.255Z"},
-    {"id":"marcello__2b8890e5bd604e0c0a81a306d2e26db5","playerId":"marcello","playerName":"Marcello","matchId":"2b8890e5bd604e0c0a81a306d2e26db5","market":"spreads","pick":"away","line":-2,"stake":3,"odds":1.24,"placedAt":"2026-12-11T16:25:37.975Z","updatedAt":"2026-12-11T16:25:53.995Z"}
+    {"id":"marcello__2b8890e5bd604e0c0a81a306d2e26db5","playerId":"marcello","playerName":"Marcello","matchId":"2b8890e5bd604e0c0a81a306d2e26db5","market":"spreads","pick":"away","line":-2,"stake":3,"odds":1.24,"placedAt":"2026-12-11T16:25:37.975Z","updatedAt":"2026-12-11T16:25:53.995Z"},
+    {"id":"marcello__f6f4ca507cfce97686f1805091e6e4d2","playerId":"marcello","playerName":"Marcello","matchId":"f6f4ca507cfce97686f1805091e6e4d2","market":"h2h","pick":"draw","line":null,"stake":1,"odds":4.14,"placedAt":"2026-12-11T16:26:05.337Z","updatedAt":"2026-12-11T16:26:05.337Z"}
   ]
 }
