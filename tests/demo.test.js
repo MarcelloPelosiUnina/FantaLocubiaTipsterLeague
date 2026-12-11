@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { buildDemo, loadDemo, DEMO_PIN } from '../site/js/core/demo.js';
 import { createLocalFiles, createStore } from '../site/js/core/store.js';
+import { getOdds, moreMarkets, settleBet } from '../site/js/core/logic.js';
 import { fakeStorage } from './fakes.js';
 
 const NOW = Date.parse('2026-12-02T23:30:00Z');
@@ -30,10 +31,25 @@ test('buildDemo: 4 giocatori con PIN 0000 e giocate valide', async () => {
     const m = byId.get(b.matchId);
     assert.equal(b.id, `${b.playerId}__${b.matchId}`);
     assert.ok(Date.parse(b.updatedAt) < Math.min(Date.parse(m.commence), NOW));
-    assert.equal(b.odds, m.odds[b.market][b.pick]);
-    assert.equal(b.line, b.market === 'totals' ? 2.5 : null);
+    assert.ok(b.odds > 1);
+    assert.equal(b.odds, getOdds(m, b.market, b.pick, b.line));
+    assert.equal(typeof b.line, b.market === 'totals' || b.market === 'spreads' ? 'number' : 'object');
   }
   assert.ok(league.bets.some((b) => byId.get(b.matchId).status === 'scheduled'));
+});
+
+test('buildDemo: altri mercati su tutte le partite in arrivo, risultato esatto su una; giocate su tutti i mercati', async () => {
+  const { matches, league } = await buildDemo(NOW);
+  const next = matches.matches.slice(10);
+  for (const m of next) {
+    assert.deepEqual(moreMarkets(m).map((g) => g.market).slice(0, 5), ['dc', 'dnb', 'btts', 'totals', 'spreads'], m.id);
+  }
+  assert.deepEqual(next.filter((m) => Object.keys(m.odds.extra.score).length).map((m) => m.id), ['demo-19']);
+  assert.deepEqual([...new Set(league.bets.map((b) => b.market))].sort(), ['btts', 'dc', 'dnb', 'h2h', 'score', 'spreads', 'totals']);
+  // fra le concluse: un pareggio rimborsato e un Over su linea intera finiti nulli
+  const byId = new Map(matches.matches.map((m) => [m.id, m]));
+  const voids = league.bets.filter((b) => settleBet(b, byId.get(b.matchId)).outcome === 'void').map((b) => [b.market, b.line]);
+  assert.deepEqual(voids, [['dnb', null], ['totals', 2]]);
 });
 
 test('loadDemo: sostituisce i dati locali; si entra con PIN 0000', async () => {

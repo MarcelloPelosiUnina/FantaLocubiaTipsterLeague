@@ -1,7 +1,8 @@
 // Tipster League — dati di esempio per la modalità locale. Deterministici: dipendono solo da `now`.
 // Una giornata conclusa 4–5 giorni fa, una in arrivo fra 1–2 giorni, 4 giocatori con PIN 0000.
+// Tutte le partite hanno gli altri mercati (il risultato esatto una sola), con giocate su ogni mercato.
 
-import { slugify } from './logic.js';
+import { slugify, buildBet, round2 } from './logic.js';
 import { hashPin } from './auth.js';
 import { MATCHES, LEAGUE } from './store.js';
 
@@ -40,28 +41,62 @@ const NEXT = [
 ];
 
 // Giocate: [partita, scelta, puntata]. Partite 0–9 concluse, 10–19 in arrivo.
+// Scelta: uno dei codici di PICKS, oppure 'mercato:scelta:linea'.
 const BETS = {
-  Marco: [[0, '1', 3], [3, '1', 5], [5, 'O', 4], [8, '1', 6], [9, '2', 3]],
-  Giulia: [[1, 'O', 5], [2, 'X', 2], [4, 'X', 3], [6, 'U', 4], [7, '2', 6], [9, 'O', 2], [19, '1', 3]],
-  Luca: [[0, 'O', 2], [2, '2', 4], [3, 'O', 3], [5, '2', 2], [6, '1', 5], [8, '2', 1], [18, 'X', 2]],
-  Sara: [[1, '1', 4], [4, 'U', 5], [7, 'O', 3], [8, 'O', 4], [9, '1', 2], [19, 'O', 2]],
+  Marco: [[0, '1', 3], [1, 'dnb:home', 3], [3, '1', 5], [5, 'O', 4], [8, '1', 6], [9, '2', 3], [13, 'spreads:home:-1', 2]],
+  Giulia: [[1, 'O', 5], [2, 'X', 2], [4, 'X', 3], [6, 'U', 4], [7, '2', 6], [8, 'btts:yes', 2], [9, 'O', 2], [10, 'btts:no', 2], [19, '1', 3]],
+  Luca: [[0, 'O', 2], [2, '2', 4], [3, 'O', 3], [4, 'dc:x2', 3], [5, '2', 2], [6, '1', 5], [8, '2', 1], [18, 'score:1-1', 1]],
+  Sara: [[1, '1', 4], [3, 'totals:over:2', 2], [4, 'U', 5], [7, 'O', 3], [8, 'O', 4], [9, '1', 2], [14, 'dc:x2', 3], [19, 'O', 2]],
 };
 
 const PICKS = { 1: ['h2h', 'home'], X: ['h2h', 'draw'], 2: ['h2h', 'away'], U: ['totals', 'under'], O: ['totals', 'over'] };
+const WITH_SCORE = 'demo-19'; // il risultato esatto su una partita sola, come se fosse configurato a parte
 
 const iso = (ms) => new Date(ms).toISOString().replace('.000Z', 'Z');
 
+/**
+ * Altri mercati da un modello di Poisson: vantaggio della casa stimato dall'1X2, 2,6 gol attesi.
+ * Margine dell'8% sulle coppie di esiti (la parità, rimborsata, non conta), di più sul risultato esatto.
+ */
+function extraOdds(h, d, a, fetchedAt, withScore) {
+  const edge = ((1 / h - 1 / a) / (1 / h + 1 / d + 1 / a)) * 1.6;
+  const poisson = (mean) => {
+    const p = [Math.exp(-mean)]; // probabilità di 0, 1, … 8 gol
+    for (let k = 1; k < 9; k++) p.push((p[k - 1] * mean) / k);
+    return p;
+  };
+  const away = poisson(1.3 - edge / 2);
+  const cells = poisson(1.3 + edge / 2).flatMap((ph, i) => away.map((pa, j) => [i, j, ph * pa]));
+  // side(gol casa, gol ospite) > 0: vince il primo esito, < 0 il secondo
+  const two = (side, first, second) => {
+    const [w, l] = [1, -1].map((s) => cells.reduce((t, [i, j, p]) => t + (Math.sign(side(i, j)) === s ? p : 0), 0));
+    return { [first]: round2(1 + (0.92 * l) / w), [second]: round2(1 + (0.92 * w) / l) };
+  };
+  return {
+    fetchedAt,
+    btts: two((i, j) => (i && j ? 1 : -1), 'yes', 'no'),
+    totals: [0.5, 1.5, 2, 3, 3.5, 4.5].map((line) => ({ line, ...two((i, j) => i + j - line, 'over', 'under') })),
+    spreads: [-2, -1.5, -1, 1, 1.5].map((line) => ({ line, ...two((i, j) => i + line - j, 'home', 'away') })),
+    score: withScore ? Object.fromEntries(cells.filter(([i, j, p]) => i < 5 && j < 5 && p > 0.004)
+      .map(([i, j, p]) => [`${i}-${j}`, round2(0.8 / p)])) : {},
+  };
+}
+
 /** Dieci partite su due giorni a partire dal giorno `day` (mezzanotte UTC, in ms). */
 function round(rows, day, prefix) {
-  return rows.map(([home, away, h, d, a, over, under, gh, ga], i) => ({
-    id: `demo-${String(prefix + i + 1).padStart(2, '0')}`,
-    home,
-    away,
-    commence: iso(day + Math.floor(i / 5) * DAY + SLOTS[i % 5]),
-    status: gh === undefined ? 'scheduled' : 'finished',
-    score: gh === undefined ? null : { home: gh, away: ga },
-    odds: { h2h: { home: h, draw: d, away: a }, totals: { line: 2.5, over, under } },
-  }));
+  return rows.map(([home, away, h, d, a, over, under, gh, ga], i) => {
+    const id = `demo-${String(prefix + i + 1).padStart(2, '0')}`;
+    const start = day + Math.floor(i / 5) * DAY + SLOTS[i % 5];
+    return {
+      id,
+      home,
+      away,
+      commence: iso(start),
+      status: gh === undefined ? 'scheduled' : 'finished',
+      score: gh === undefined ? null : { home: gh, away: ga },
+      odds: { h2h: { home: h, draw: d, away: a }, totals: { line: 2.5, over, under }, extra: extraOdds(h, d, a, iso(start - DAY), id === WITH_SCORE) },
+    };
+  });
 }
 
 /** I due file di esempio, relativi a `now` (ms) -> Promise<{ matches, league }>. */
@@ -75,22 +110,10 @@ export async function buildDemo(now) {
     players.push({ id, name, pinHash: await hashPin(id, DEMO_PIN), createdAt: iso(today - 10 * DAY) });
     for (const [n, code, stake] of list) {
       const match = matches[n];
-      const [market, pick] = PICKS[code];
+      const [market, pick, line] = PICKS[code] ?? code.split(':');
       // Giocata 2 ore prima del calcio d'inizio, o 2 ore fa se la partita è ancora da giocare
-      const at = iso(Math.min(Date.parse(match.commence), now) - 2 * HOUR);
-      bets.push({
-        id: `${id}__${match.id}`,
-        playerId: id,
-        playerName: name,
-        matchId: match.id,
-        market,
-        pick,
-        line: market === 'totals' ? 2.5 : null,
-        stake,
-        odds: match.odds[market][pick],
-        placedAt: at,
-        updatedAt: at,
-      });
+      const at = Math.min(Date.parse(match.commence), now) - 2 * HOUR;
+      bets.push(buildBet({ playerName: name, market, pick, line: line && Number(line), stake }, match, at));
     }
   }
   return {

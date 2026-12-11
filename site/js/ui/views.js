@@ -4,13 +4,16 @@
 
 import { h, s } from './dom.js';
 import {
-  formatKickoff, formatDay, formatUnits, formatOdds, pickLabel, pickLongLabel, matchPhase, getOdds,
+  formatKickoff, formatDay, formatUnits, formatOdds, pickLabel, pickLongLabel, matchPhase, getOdds, moreMarkets,
   settleBet, potentialProfit, groupRounds, currentRound, computeStandings, playerHistory, staleMatches,
 } from '../core/logic.js';
 
 const NAV = [['giornata', 'Giornata'], ['classifica', 'Classifica'], ['storico', 'Storico'], ['regole', 'Regole']];
-// Le cinque caselle quota, nell'ordine della schedina
-const BOXES = [['h2h', 'home'], ['h2h', 'draw'], ['h2h', 'away'], ['totals', 'under'], ['totals', 'over']];
+// Le cinque caselle quota, nell'ordine della schedina; Under/Over sulla linea principale della partita
+const mainBoxes = (m) => [['h2h', 'home'], ['h2h', 'draw'], ['h2h', 'away'], ['totals', 'under'], ['totals', 'over']]
+  .map(([market, pick]) => ({ market, pick, line: market === 'totals' ? m.odds.totals?.line ?? null : null }));
+// Stessa scelta: mercato, scelta e linea (null per i mercati senza linea, come nelle giocate salvate)
+const sameSel = (a, b) => a?.market === b.market && a.pick === b.pick && a.line === b.line;
 const PHASE = { upcoming: 'da giocare', live: 'in corso', awaiting: 'in attesa del risultato', finished: 'finale', void: 'annullata' };
 // Riassunto della giornata: [singolare, plurale]
 const SUMMARY = {
@@ -32,7 +35,7 @@ const percent = (n) => {
 };
 const teams = (m) => (m ? `${m.home} – ${m.away}` : 'Partita non più in calendario');
 // Una giocata si descrive con la sua linea, non con quella attuale della partita
-const betLabel = (bet, m, long) => (long ? pickLongLabel : pickLabel)(bet.market, bet.pick, { home: m?.home, away: m?.away, line: bet.line });
+const betLabel = (bet, m, long) => (long ? pickLongLabel : pickLabel)(bet, m ?? {});
 const betText = (bet, m) => `${betLabel(bet, m, true)} a ${formatOdds(bet.odds)}, ${bet.stake} unità`;
 const ifWins = (bet) => h('span', { class: 'mybet-pot' }, `se vince ${formatUnits(potentialProfit(bet.stake, bet.odds))}`);
 /** Timbro dell'esito; settled = { outcome, profit } di settleBet. */
@@ -182,6 +185,7 @@ function match(m, state, c) {
       h('span', { class: `phase phase-${phase}` }, PHASE[phase])),
     h('h3', { class: 'teams', id: `m-${m.id}` }, team(m.home, score?.home), h('span', { class: 'sr-only' }, ' contro '), team(m.away, score?.away)),
     phase === 'upcoming' && oddsGrid(m, mine, slip),
+    phase === 'upcoming' && more(m, mine, slip, state, c),
     mine && h('div', { class: 'mybet' },
       h('span', { class: 'mybet-k' }, 'La tua giocata'),
       h('span', { class: 'mybet-v' }, betText(mine, m)),
@@ -203,21 +207,69 @@ function cancelBlock(m, cancel) {
     button('No', { class: 'btn-ghost', 'data-action': 'cancel-no', 'data-match': m.id }));
 }
 
+/** Una casella quota; sel = { market, pick, line }. label: il testo della casella (di solito l'etichetta corta). */
+function oddBox(m, sel, mine, slip, label = pickLabel(sel, m)) {
+  const odds = getOdds(m, sel.market, sel.pick, sel.line);
+  const isMine = sameSel(mine, sel);
+  const long = pickLongLabel(sel, m);
+  return h('button', {
+    type: 'button', class: ['odd', isMine && 'is-mine'], key: `odd-${sel.market}-${sel.pick}-${sel.line}`, disabled: odds === null,
+    'data-action': 'pick', 'data-match': m.id, 'data-market': sel.market, 'data-pick': sel.pick, 'data-line': sel.line,
+    'aria-pressed': String(sameSel(slip, sel)),
+    'aria-label': odds === null ? `${long}: quota non disponibile` : `${long}, quota ${formatOdds(odds)}${isMine ? ' (la tua giocata)' : ''}`,
+  }, h('span', { class: 'odd-label' }, label), h('span', { class: 'odd-price' }, formatOdds(odds)));
+}
+
 function oddsGrid(m, mine, slip) {
-  const box = ([market, pick]) => {
-    const odds = getOdds(m, market, pick);
-    const isMine = mine?.market === market && mine.pick === pick;
-    const long = pickLongLabel(market, pick, m);
-    return h('button', {
-      type: 'button', class: ['odd', isMine && 'is-mine'], key: `odd-${market}-${pick}`, disabled: odds === null,
-      'data-action': 'pick', 'data-match': m.id, 'data-market': market, 'data-pick': pick,
-      'aria-pressed': String(slip?.market === market && slip.pick === pick),
-      'aria-label': odds === null ? `${long}: quota non disponibile` : `${long}, quota ${formatOdds(odds)}${isMine ? ' (la tua giocata)' : ''}`,
-    }, h('span', { class: 'odd-label' }, pickLabel(market, pick, m)), h('span', { class: 'odd-price' }, formatOdds(odds)));
-  };
+  const boxes = mainBoxes(m).map((sel) => oddBox(m, sel, mine, slip));
   return h('div', { class: 'odds', role: 'group', 'aria-label': 'Quote: tocca una casella per compilare la schedina' },
-    h('div', { class: 'odds-set odds-1x2' }, BOXES.slice(0, 3).map(box)),
-    h('div', { class: 'odds-set odds-ou' }, BOXES.slice(3).map(box)));
+    h('div', { class: 'odds-set odds-1x2' }, boxes.slice(0, 3)),
+    h('div', { class: 'odds-set odds-ou' }, boxes.slice(3)));
+}
+
+/** «Altre scommesse (N)» e, aperto (uno alla volta), il pannello con i gruppi di moreMarkets. */
+function more(m, mine, slip, state, c) {
+  const groups = moreMarkets(m);
+  const n = groups.reduce((sum, g) => sum + g.options.length, 0);
+  if (n === 0) return null;
+  const open = state.more === m.id;
+  // a pannello chiuso il pulsante dice se la propria giocata sta lì dentro
+  const inside = mine && !mainBoxes(m).some((sel) => sameSel(mine, sel));
+  // esempio di handicap con la squadra che lo dà (−1 alla casa se offerto, altrimenti all'ospite)
+  const fav = groups.some((g) => g.market === 'spreads' && g.options.some((o) => o.line === -1)) ? m.home : m.away;
+  const help = {
+    dnb: 'Se finisce in parità la puntata torna indietro.',
+    totals: 'Con una linea intera (1, 2, 3…) se i gol sono proprio quelli la puntata torna indietro.',
+    spreads: `Al risultato si aggiunge l’handicap: ${fav} −1 vince se ${fav} vince con almeno 2 gol di scarto; con 1 gol di scarto la puntata torna indietro.`,
+  };
+  const box = (o, label) => oddBox(m, o, mine, slip, label);
+  const byLine = (options) => [...new Set(options.map((o) => o.line))].map((line) => options.filter((o) => o.line === line));
+  const body = (g) => {
+    if (g.market === 'totals') {
+      return byLine(g.options).map((pair) => h('div', { class: 'more-row more-lines' },
+        h('span', { class: 'more-line', 'aria-hidden': 'true' }, String(pair[0].line)),
+        pair.map((o) => box(o, o.pick === 'over' ? 'Over' : 'Under'))));
+    }
+    if (g.market === 'spreads') return byLine(g.options).map((pair) => h('div', { class: 'more-row' }, pair.map((o) => box(o))));
+    return h('div', { class: g.market === 'score' ? 'more-grid' : 'more-row' }, g.options.map((o) => box(o)));
+  };
+
+  return [
+    h('button', {
+      type: 'button', class: 'more-toggle', key: `more-btn-${m.id}`, 'data-action': 'more', 'data-match': m.id,
+      'aria-expanded': String(open), 'aria-controls': open && `more-${m.id}`,
+    },
+    h('span', { class: 'more-k' }, 'Altre scommesse ', h('span', { class: 'more-n' }, `(${n})`)),
+    inside && h('span', { class: 'more-mine' }, h('span', { class: 'sr-only' }, ', la tua giocata: '), pickLabel(mine, m)),
+    h('span', { class: 'more-sign', 'aria-hidden': 'true' }, open ? '−' : '+')),
+    open && h('div', { class: 'more', id: `more-${m.id}`, key: `more-${m.id}`, role: 'group', 'aria-label': 'Altre scommesse' },
+      groups.map((g) => h('section', { class: `more-group more-${g.market}`, key: `more-${g.market}` },
+        h('h4', { class: 'more-title' }, g.title),
+        help[g.market] && h('p', { class: 'more-help' }, help[g.market]),
+        body(g))),
+      !m.odds.extra && c.config.extraMarkets.length > 0
+        && h('p', { class: 'more-help' }, `Altre quote arrivano a meno di ${c.config.extraHoursBefore} ore dalla partita.`)),
+  ];
 }
 
 /** Giocate sulla partita: prima del calcio d'inizio solo quante sono, dopo chi ha giocato cosa. */
@@ -244,8 +296,8 @@ function crowd(m, phase, c) {
 }
 
 function slipView(m, slip, mine, state, c) {
-  const odds = getOdds(m, slip.market, slip.pick);
-  const same = mine?.market === slip.market && mine.pick === slip.pick && mine.stake === slip.stake;
+  const odds = getOdds(m, slip.market, slip.pick, slip.line);
+  const same = sameSel(mine, slip) && mine.stake === slip.stake;
   let cta = 'Entra per giocare';
   if (slip.busy) cta = 'Invio…';
   else if (state.session) cta = mine ? 'Cambia giocata' : 'Gioca';
@@ -255,7 +307,7 @@ function slipView(m, slip, mine, state, c) {
   return h('section', { class: 'slip', id: 'slip', key: `slip-${m.id}`, 'aria-label': 'Schedina' },
     h('h4', { class: 'slip-title' }, 'Schedina'),
     h('dl', { class: 'receipt' },
-      entry('Scelta', pickLongLabel(slip.market, slip.pick, m)),
+      entry('Scelta', pickLongLabel(slip, m)),
       entry('Quota', formatOdds(odds), 'mono'),
       h('div', { class: 'receipt-stake' },
         h('dt', { id: 'stake-label' }, 'Puntata'),
@@ -402,7 +454,7 @@ function historyItem(it, c) {
       phase === 'upcoming' ? ifWins(bet) : stamp(it)),
     h('p', { class: 'hist-match' }, teams(m),
       phase === 'finished' && m.score && h('span', { class: 'mono hist-score' }, `${m.score.home}–${m.score.away}`)),
-    h('p', { class: 'hist-bet' }, betText(bet, m)));
+    h('p', { class: 'hist-bet' }, h('span', { class: 'hist-pick' }, betLabel(bet, m, false)), ` a ${formatOdds(bet.odds)}, ${bet.stake} unità`));
 }
 
 function others(pid, c) {
@@ -444,13 +496,17 @@ function chart(items, who) {
 // ---------------------------------------------------------------------------
 
 function rules(state, c) {
-  const { minStake, maxStake, totalsLine } = c.config;
+  const { minStake, maxStake, totalsLine, extraMarkets, extraHoursBefore } = c.config;
   const line = String(totalsLine).replace('.', ',');
-  const section = (title, ...paragraphs) => [h('h2', null, title), paragraphs.map((p) => h('p', null, p))];
+  const section = (title, ...paragraphs) => [h('h2', null, title), paragraphs.map((p) => p && h('p', null, p))];
   return h('section', { class: 'page rules', key: 'rules' },
     h('h1', { class: 'page-title' }, 'Regole'),
     section('Come si gioca',
       `Su ogni partita fai al massimo una giocata: 1 (vince la squadra di casa), X (pareggio), 2 (vince la squadra ospite), oppure Under o Over ${totalsLine} (gol totali sotto o sopra ${line}). Punti da ${minStake} a ${maxStake} unità: sono punti finti, non soldi.`),
+    section('Altre scommesse',
+      'Sotto le quote di ogni partita, «Altre scommesse» apre il resto: doppia chance (1X, 12, X2: vinci con uno dei due segni), pareggio rimborsato, Gol / No gol (segnano tutte e due le squadre oppure no), Under/Over su altre linee e handicap. La giocata resta una per partita: se ne scegli un’altra, prende il posto di quella di prima.',
+      'A volte la puntata torna indietro e la giocata vale zero: con il pareggio rimborsato se finisce pari; con l’handicap e con l’Under/Over su una linea intera se si finisce proprio sulla linea (Inter −1 e l’Inter vince 2–1, oppure Over 3 con 3 gol).',
+      extraMarkets.length > 0 && `Le quote delle altre scommesse si scaricano una volta sola, circa ${extraHoursBefore} ore prima della partita; doppia chance e pareggio rimborsato si calcolano dall’1X2. In ogni caso vale la quota del momento in cui giochi.`),
     section('La quota resta quella del momento',
       'Quando giochi, la quota del momento viene scritta sulla tua giocata e non cambia più, anche se poi i bookmaker la spostano. Fino al calcio d’inizio puoi cambiare scelta o puntata: in quel caso vale la quota del momento in cui cambi.'),
     section('Si chiude al calcio d’inizio',

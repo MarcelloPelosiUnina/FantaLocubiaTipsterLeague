@@ -40,6 +40,22 @@ export default {
   // e il piano gratuito ne ha 500 al mese: un numero più basso li finisce prima.
   oddsEveryHours: 6,
 
+  // Le altre scommesse che si scaricano, una volta sola per ogni partita:
+  //   'btts' = Gol / No gol,  'alternate_totals' = Under/Over su altre linee,  'alternate_spreads' = handicap.
+  // Ognuna costa circa 1 credito a partita, cioè 40–50 crediti al mese: con queste tre si resta
+  // nei 500 crediti gratuiti anche nel mese peggiore.
+  // 'correct_score' (risultato esatto) costa uguale: si può mettere al posto di una delle tre
+  // senza spendere di più, oppure in aggiunta, con altri 40–50 crediti al mese.
+  // Lasciando [] restano solo 1 X 2, Under/Over 2.5, doppia chance e pareggio rimborsato (gratis).
+  extraMarkets: ['btts', 'alternate_totals', 'alternate_spreads'],
+
+  // Quante ore prima del calcio d'inizio scaricare le altre scommesse.
+  extraHoursBefore: 48,
+
+  // Crediti tenuti sempre da parte per quote e risultati: se ne restano meno di così,
+  // le altre scommesse non si scaricano fino al mese dopo.
+  extraReserve: 100,
+
   // Ogni quanti minuti cercare i risultati delle partite appena finite.
   scoresEveryMinutes: 60,
 

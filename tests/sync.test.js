@@ -1,8 +1,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mergeOdds, mergeScores, whatToFetch } from '../site/js/core/sync.js';
+import { readFileSync } from 'node:fs';
+import { mergeOdds, mergeScores, mergeExtra, whatToFetch } from '../site/js/core/sync.js';
+import { extractExtraOdds } from '../site/js/core/logic.js';
 
-const CFG = { totalsLine: 2.5, preferredBookmakers: [], oddsEveryHours: 6, scoresEveryMinutes: 60, matchDurationMinutes: 110 };
+const CFG = {
+  totalsLine: 2.5, preferredBookmakers: [], oddsEveryHours: 6, scoresEveryMinutes: 60, matchDurationMinutes: 110,
+  extraMarkets: ['btts', 'alternate_totals', 'alternate_spreads'], extraHoursBefore: 48, extraReserve: 100,
+};
+// Risposta vera di /events/{id}/odds per Como–Bologna, ridotta
+const COMO = JSON.parse(readFileSync(new URL('./como-bologna.json', import.meta.url), 'utf8'));
+const EMPTY_EXTRA = { btts: null, totals: [], spreads: [], score: {} };
 const NOW = Date.parse('2026-12-02T12:00:00Z');
 const H = 60 * 60 * 1000;
 const iso = (ms) => new Date(ms).toISOString().replace('.000Z', 'Z');
@@ -73,6 +81,33 @@ test('mergeOdds: partita rinviata (orario salvato già passato, evento futuro) -
   assert.deepEqual(res.matches, [{ ...match('rinviata', LATER), odds: { ...old[0].odds, h2h: { home: 2.0, draw: 3.3, away: 3.6 } } }]);
 });
 
+test('mergeOdds: gli altri mercati già scaricati restano quando cambiano 1X2 e Under/Over', () => {
+  const extra = { fetchedAt: iso(NOW - H), ...extractExtraOdds(COMO, CFG) };
+  const withExtra = (id, more = {}) => match(id, LATER, { odds: { ...match(id, LATER).odds, extra }, ...more });
+  const old = [withExtra('a'), withExtra('same')];
+  const res = mergeOdds(old, [event('a', LATER, { h2h: [2.0, 3.3, 3.6], totals: null }), event('same', LATER)], NOW, CFG);
+  assert.equal(res.changed, true);
+  assert.deepEqual(res.matches[0].odds, { h2h: { home: 2.0, draw: 3.3, away: 3.6 }, totals: old[0].odds.totals, extra });
+  assert.equal(res.matches[1], old[1]); // invariata: stesso oggetto
+  // nessun cambiamento -> changed false anche con extra
+  assert.deepEqual(mergeOdds([withExtra('same')], [event('same', LATER)], NOW, CFG), { matches: [withExtra('same')], changed: false });
+});
+
+test('mergeExtra: scrive odds.extra con fetchedAt; evento sparito -> extra vuoto; le altre partite non cambiano', () => {
+  const old = [match('a', LATER), match('b', LATER)];
+  const res = mergeExtra(old, 'a', COMO, NOW, CFG);
+  assert.equal(res.changed, true);
+  assert.deepEqual(res.matches[0], { ...old[0], odds: { ...old[0].odds, extra: { fetchedAt: '2026-12-02T12:00:00Z', ...extractExtraOdds(COMO, CFG) } } });
+  assert.equal(res.matches[1], old[1]);
+  assert.equal(res.matches[0].odds.extra.totals.length, 7);
+  assert.deepEqual(old, [match('a', LATER), match('b', LATER)]); // argomenti intatti
+  assert.deepEqual(mergeExtra(old, 'b', null, NOW, CFG).matches[1].odds.extra, { fetchedAt: '2026-12-02T12:00:00Z', ...EMPTY_EXTRA });
+  assert.deepEqual(mergeExtra(old, 'sparita', COMO, NOW, CFG), { matches: old, changed: false });
+  // senza i mercati richiesti (es. correct_score fuori configurazione) il campo resta vuoto, senza errori
+  const noScore = { ...COMO, bookmakers: COMO.bookmakers.map((b) => ({ ...b, markets: b.markets.filter((m) => m.key !== 'correct_score') })) };
+  assert.deepEqual(mergeExtra(old, 'a', noScore, NOW, CFG).matches[0].odds.extra.score, {});
+});
+
 test('mergeScores: solo scheduled con evento completato e punteggio completo', () => {
   const score = (id, completed, scores) => ({ id, completed, home_team: 'Inter', away_team: 'Milan', scores });
   const goals = (h, a) => [{ name: 'Inter', score: String(h) }, { name: 'Milan', score: String(a) }];
@@ -127,4 +162,34 @@ test('whatToFetch: risultato che non arriva da oltre 12 ore -> si riprova ogni 1
   assert.equal(scores([old], iso(NOW - 12 * H)), true);
   // basta una partita iniziata da meno di 12 ore per tornare all'intervallo breve
   assert.equal(scores([old, match('b', iso(NOW - 11 * H))], iso(NOW - 2 * H)), true);
+});
+
+test('whatToFetch: altri mercati per le partite da giocare entro 48 ore, una volta sola', () => {
+  const extras = (matches, more = {}) => whatToFetch({ oddsFetchedAt: iso(NOW), scoresFetchedAt: null, matches, ...more }, NOW, CFG).extras;
+  const inH = (id, hours, more) => match(id, iso(NOW + hours * H), more);
+  const fetched = (extra) => ({ odds: { ...match('x', LATER).odds, extra } });
+  assert.deepEqual(extras([inH('a', 47.9), inH('b', 48), inH('c', 0.1), inH('iniziata', 0), inH('ieri', -24)]), ['c', 'a']);
+  assert.deepEqual(extras([inH('fin', 2, { status: 'finished', score: { home: 1, away: 0 } }), inH('void', 2, { status: 'void' })]), []);
+  // già scaricata: con almeno un mercato mai più; vuota (l'API non aveva quote) di nuovo dopo 12 ore
+  const full = { fetchedAt: iso(NOW - 30 * H), ...extractExtraOdds(COMO, CFG) };
+  assert.deepEqual(extras([inH('ok', 2, fetched(full))]), []);
+  assert.deepEqual(extras([inH('btts', 2, fetched({ ...EMPTY_EXTRA, fetchedAt: iso(NOW - 30 * H), btts: { yes: 1.8, no: 2 } }))]), []);
+  assert.deepEqual(extras([inH('vuota', 2, fetched({ fetchedAt: iso(NOW - 12 * H + 60000), ...EMPTY_EXTRA }))]), []);
+  assert.deepEqual(extras([inH('vuota', 2, fetched({ fetchedAt: iso(NOW - 12 * H), ...EMPTY_EXTRA }))]), ['vuota']);
+});
+
+test('whatToFetch: altri mercati mai sotto la riserva di crediti, mai senza mercati configurati, al massimo 10', () => {
+  const soon = [match('a', iso(NOW + 5 * H))];
+  const extras = (more, cfg = CFG, matches = soon) => whatToFetch({ oddsFetchedAt: iso(NOW), scoresFetchedAt: null, matches, ...more }, NOW, cfg).extras;
+  assert.deepEqual(extras({}), ['a']); // crediti mai letti
+  assert.deepEqual(extras({ creditsRemaining: 100 }), ['a']);
+  assert.deepEqual(extras({ creditsRemaining: 99 }), []);
+  assert.deepEqual(extras({ creditsRemaining: 0 }), []);
+  assert.deepEqual(extras({}, { ...CFG, extraMarkets: [] }), []);
+  // 12 partite: le 10 più vicine al calcio d'inizio
+  const many = Array.from({ length: 12 }, (_, i) => match(`m${i}`, iso(NOW + (12 - i) * H)));
+  assert.deepEqual(extras({}, CFG, many), ['m11', 'm10', 'm9', 'm8', 'm7', 'm6', 'm5', 'm4', 'm3', 'm2']);
+  // quote e risultati non dipendono dai crediti
+  const all = whatToFetch({ oddsFetchedAt: null, scoresFetchedAt: null, matches: soon, creditsRemaining: 3 }, NOW, CFG);
+  assert.deepEqual(all, { odds: true, scores: false, extras: [] });
 });

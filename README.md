@@ -2,7 +2,7 @@
 
 Gioco di pronostici sulla Serie A fra amici, con unità finte (niente soldi veri).
 
-- Su ogni partita ognuno gioca 1, X, 2 oppure Under/Over 2.5, puntando da 1 a 10 unità alla quota del momento. Vince chi ha il profitto più alto.
+- Su ogni partita ognuno fa una giocata, puntando da 1 a 10 unità alla quota del momento: 1, X, 2, Under/Over 2.5, oppure una delle «Altre scommesse» (doppia chance, pareggio rimborsato, Gol / No gol, Under/Over su altre linee, handicap). Vince chi ha il profitto più alto.
 - Il sito è una pagina pubblicata da GitHub Pages; i dati stanno nello stesso repository, in due file: `data/matches.json` (partite, quote, risultati) e `data/league.json` (giocatori e giocate).
 - Quote e risultati li scarica da The Odds API un'automazione di GitHub (una "Action") ogni mezz'ora, quando serve.
 - Le giocate le salvano i telefoni degli amici direttamente nel repository, grazie a un **link d'invito** che contiene una chiave (il "token").
@@ -59,7 +59,13 @@ Chi apre il sito senza link d'invito lo vede lo stesso, in sola lettura.
 
 - **Non c'è sicurezza vera.** Il token del link d'invito permette di scrivere in tutto il repository, codice del sito compreso. Va bene fra amici fidati, non oltre.
 - **I dati sono pubblici**: chiunque può leggere giocatori e giocate. Il PIN è salvato cifrato, ma con 4 cifre chi si impegna lo ricava in fretta: serve solo a non giocare per sbaglio al posto di un altro.
-- **The Odds API, piano gratuito: 500 crediti al mese.** Ogni aggiornamento delle quote costa 2 crediti, quindi le quote si aggiornano ogni 6 ore (non sono in tempo reale); i risultati costano un po' di crediti in più dopo le partite. Se i crediti finiscono, quote e risultati si fermano fino al mese dopo (i risultati si possono sempre inserire a mano).
+- **The Odds API, piano gratuito: 500 crediti al mese.** Il conto, nel mese peggiore:
+  - quote di 1X2 e Under/Over 2.5 ogni 6 ore: circa 250 crediti;
+  - risultati dopo le partite: circa 100 crediti;
+  - altre scommesse (Gol / No gol, altre linee, handicap): 3 crediti a partita, scaricate una volta sola a meno di 48 ore dal calcio d'inizio: circa 150 crediti.
+
+  Doppia chance e pareggio rimborsato sono calcolate dall'1X2 e non costano nulla. Per spendere meno, togli una voce da `extraMarkets` in `site/config.js` (ognuna vale 40–50 crediti al mese). Se restano meno di 100 crediti le altre scommesse non si scaricano più fino al mese dopo, così quote e risultati continuano; se i crediti finiscono del tutto, quote e risultati si fermano (i risultati si possono sempre inserire a mano).
+- **Le quote delle altre scommesse non si aggiornano**: restano quelle scaricate circa due giorni prima della partita. Le linee con quote troppo basse o date da un solo bookmaker non vengono proposte.
 - **Chi guarda senza link d'invito** può leggere i dati da GitHub al massimo 60 volte l'ora per connessione: per questo il sito, senza invito, si aggiorna ogni 5 minuti invece che ogni 2. Se più persone guardano dalla stessa rete, o si ricarica la pagina di continuo, può comparire «GitHub non risponde… riprova fra poco». Chi ha il link d'invito non ha questo limite.
 - Gli orari di chiusura li decide l'orologio di GitHub: una giocata arrivata dopo il calcio d'inizio viene annullata subito.
 

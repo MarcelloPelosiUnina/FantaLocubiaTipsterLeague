@@ -26,7 +26,8 @@ const state = {
   data: null, // { players, matches, bets } dell'ultimo caricamento riuscito
   loadError: null,
   session: getSession(),
-  slip: null, // { matchId, market, pick, stake, error, busy }
+  slip: null, // { matchId, market, pick, line (numero o null), stake, error, busy }
+  more: null, // id della partita con «Altre scommesse» aperto
   auth: null, // { tab: 'login' | 'register', forBet, error, busy, pin, name }
   result: null, // risultato a mano: { matchId, confirmVoid, error, busy }
   cancel: null, // conferma per annullare la propria giocata: { matchId, busy }
@@ -47,7 +48,7 @@ function render() {
   // La schedina resta aperta solo finché quella scelta si può giocare: il timer la chiude al calcio d'inizio.
   const slip = state.slip;
   const m = slip && findMatch(slip.matchId); // può sparire se matches.json viene corretto a mano
-  if (slip && !slip.busy && !(m && canBet(m, slip.market, Date.now()))) state.slip = null;
+  if (slip && !slip.busy && !(m && canBet(m, slip, Date.now()))) state.slip = null;
   morph(root, renderApp(state, { ...ctx, now: Date.now() }));
   if (focusTarget) root.querySelector(focusTarget)?.focus();
   focusTarget = null;
@@ -110,15 +111,16 @@ async function load() {
 // Schedina e giocata
 // ---------------------------------------------------------------------------
 
-function pick({ match: matchId, market, pick: choice }) {
+function pick({ match: matchId, market, pick: choice, line: lineText }) {
+  const line = lineText ? Number(lineText) : null;
   const cur = state.slip;
   if (cur?.busy) return;
-  if (cur?.matchId === matchId && cur.market === market && cur.pick === choice) {
+  if (cur?.matchId === matchId && cur.market === market && cur.pick === choice && cur.line === line) {
     state.slip = null; // seconda pressione sulla stessa casella: chiude
     return render();
   }
   const stake = cur?.matchId === matchId ? cur.stake : (myBet(matchId)?.stake ?? lastStake);
-  state.slip = { matchId, market, pick: choice, stake, error: null, busy: false };
+  state.slip = { matchId, market, pick: choice, line, stake, error: null, busy: false };
   render();
   const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches;
   document.getElementById('slip')?.scrollIntoView({ block: 'nearest', behavior: smooth ? 'smooth' : 'auto' });
@@ -143,7 +145,7 @@ async function placeBet() {
     if (state.slip !== slip) flash('error', error);
   };
   const match = findMatch(slip.matchId);
-  const input = { playerName: state.session.playerName, market: slip.market, pick: slip.pick, stake: slip.stake };
+  const input = { playerName: state.session.playerName, market: slip.market, pick: slip.pick, line: slip.line, stake: slip.stake };
   const now = Date.now();
   const valid = validateBet(input, match, now, config);
   if (!valid.ok) return fail(valid.error);
@@ -154,8 +156,8 @@ async function placeBet() {
   slip.busy = false;
   if (!res.ok) return fail(res.error);
   state.slip = null;
-  const what = `${pickLongLabel(bet.market, bet.pick, match)} a ${formatOdds(bet.odds)}, ${bet.stake} unità`;
-  focusTarget = `[data-match="${match.id}"][data-market="${bet.market}"][data-pick="${bet.pick}"]`;
+  const what = `${pickLongLabel(bet, match)} a ${formatOdds(bet.odds)}, ${bet.stake} unità`;
+  focusTarget = `[data-match="${match.id}"][data-market="${bet.market}"][data-pick="${bet.pick}"]${bet.line === null ? '' : `[data-line="${bet.line}"]`}`;
   flash('ok', existing ? `Giocata cambiata: ${what}.` : `Giocata registrata: ${what}.`);
   await refresh();
 }
@@ -271,6 +273,7 @@ async function demo() {
 
 const ACTIONS = {
   pick,
+  more: ({ match }) => update(() => (state.more = state.more === match ? null : match)),
   stake: changeStake,
   'slip-close': () => update(() => (state.slip = null)),
   'place-bet': placeBet,

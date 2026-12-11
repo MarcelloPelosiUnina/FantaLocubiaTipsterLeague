@@ -1,14 +1,18 @@
 // Test di logic.js: regole del gioco e casi limite veri (niente input malformato).
-// Dalla radice del progetto: node --test tests/
+// Dalla radice del progetto: node --test "tests/*.test.js"
 
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 
 import {
-  slugify, round2, normalizeEvent, extractOdds, normalizeScore, matchPhase, getOdds, canBet,
-  validateBet, buildBet, settleBet, potentialProfit, groupRounds, currentRound, computeStandings,
+  slugify, round2, normalizeEvent, extractOdds, extractExtraOdds, normalizeScore, matchPhase, getOdds, canBet,
+  moreMarkets, validateBet, buildBet, settleBet, potentialProfit, groupRounds, currentRound, computeStandings,
   playerHistory, staleMatches, formatKickoff, formatDay, formatUnits, formatOdds, pickLabel, pickLongLabel,
 } from '../site/js/core/logic.js';
+
+// Risposta vera di /events/{id}/odds per Como–Bologna (11 dicembre 2026), ridotta ai mercati che servono.
+const COMO = JSON.parse(readFileSync(new URL('./como-bologna.json', import.meta.url), 'utf8'));
 
 const MIN = 60 * 1000;
 const HOUR = 60 * MIN;
@@ -23,6 +27,9 @@ const mk = (over = {}) => ({
   odds: { h2h: { home: 2.1, draw: 3.4, away: 3.2 }, totals: { line: 2.5, over: 1.85, under: 1.95 } }, ...over,
 });
 const at = (id, ms, over = {}) => mk({ id, commence: iso(ms), ...over });
+/** m1 con gli altri mercati di Como–Bologna (media dei bookmaker). */
+const EXTRA = { fetchedAt: '2026-12-04T10:00:00Z', ...extractExtraOdds(COMO, CFG) };
+const withExtra = (over = {}) => mk({ odds: { ...mk().odds, extra: EXTRA }, ...over });
 const done = (id, ms, home, away) => at(id, ms, { status: 'finished', score: { home, away } });
 
 /** Giocata di Anna su m1, con sovrascritture. */
@@ -103,6 +110,135 @@ describe('extractOdds', () => {
   });
 });
 
+describe('extractExtraOdds (risposta vera di Como–Bologna)', () => {
+  const x = extractExtraOdds(COMO, CFG);
+  const line = (list, l) => list.find((t) => t.line === l);
+
+  test('Gol / No gol: media dei 4 bookmaker; preferito se c\'è', () => {
+    assert.deepEqual(x.btts, { yes: 1.82, no: 2 }); // (1.88+1.7+1.8+1.9)/4, (1.97+2.05+1.92+2.04)/4
+    assert.deepEqual(extractExtraOdds(COMO, { ...CFG, preferredBookmakers: ['pinnacle'] }).btts, { yes: 1.88, no: 1.97 });
+  });
+
+  test('Under/Over: solo linee .0 e .5, senza la 2.5 principale, crescenti; coppie complete dello stesso bookmaker', () => {
+    assert.deepEqual(x.totals.map((t) => t.line), [1.5, 2, 3, 3.5, 4, 4.5, 5.5]);
+    assert.deepEqual(line(x.totals, 3.5), { line: 3.5, over: 2.9, under: 1.4 }); // 5 bookmaker
+    assert.deepEqual(line(x.totals, 4), { line: 4, over: 4.83, under: 1.18 }); // 1xbet e coolbet: 2 bastano
+  });
+
+  test('Handicap: casa con point p e ospite con point −p dello stesso bookmaker; |linea| ≥ 1', () => {
+    assert.deepEqual(x.spreads.map((s) => s.line), [-3, -2.5, -2, -1.5, -1]);
+    // −1: Como −1 / Bologna +1 da pinnacle, 1xbet, coolbet
+    assert.deepEqual(line(x.spreads, -1), { line: -1, home: 2.01, away: 1.85 });
+    assert.deepEqual(line(extractExtraOdds(COMO, { ...CFG, preferredBookmakers: ['pinnacle'] }).spreads, -2), { line: -2, home: 4.38, away: 1.24 });
+  });
+
+  test('filtro di qualità: una linea di un solo bookmaker non c\'è, a meno che sia il preferito', () => {
+    // +1: Como +1 / Bologna −1. 1xbet ha Como +1 a 1 (coppia scartata): resta solo coolbet. 6.5: solo 1xbet
+    assert.deepEqual([line(x.spreads, 1), line(x.totals, 6.5)], [undefined, undefined]);
+    const cool = extractExtraOdds(COMO, { ...CFG, preferredBookmakers: ['coolbet'] });
+    assert.deepEqual(line(cool.spreads, 1), { line: 1, home: 1.05, away: 13.5 }); // 1,05 basta
+    assert.equal(line(cool.totals, 6.5), undefined); // coolbet non ce l'ha: 1xbet da solo no
+  });
+
+  test('filtro di qualità: una linea con una quota sotto 1,05 non c\'è, nemmeno dal preferito', () => {
+    // 0.5: Over di williamhill 1.04 e codere 1.03 -> 1,04. 5: Under 1.04 da 1xbet e coolbet. 5.5: Under 1,0467 -> 1,05
+    assert.deepEqual([line(x.totals, 0.5), line(x.totals, 5)], [undefined, undefined]);
+    assert.deepEqual(line(x.totals, 5.5), { line: 5.5, over: 8.22, under: 1.05 });
+    assert.equal(line(extractExtraOdds(COMO, { ...CFG, preferredBookmakers: ['williamhill'] }).totals, 0.5), undefined);
+  });
+
+  test('filtro di qualità: una linea che contraddice la precedente non c\'è (Over 5 più alto di Over 5.5)', () => {
+    const outcomes = (rows) => rows.flatMap(([name, point, price]) => [{ name, point, price }]);
+    const bk = (key, totals, spreads) => ({ key, markets: [
+      { key: 'alternate_totals', outcomes: outcomes(totals) }, { key: 'alternate_spreads', outcomes: outcomes(spreads) }] });
+    // come Parma–Fiorentina dell'11 dicembre: linea 5 da due bookmaker generosi, 5.5 da altri due
+    const ev = { home_team: 'Parma', away_team: 'Fiorentina', bookmakers: [
+      bk('a', [['Over', 4.5, 4.8], ['Under', 4.5, 1.16], ['Over', 5, 9.5], ['Under', 5, 1.06]],
+        [['Parma', 1, 1.9], ['Fiorentina', -1, 2], ['Parma', 1.5, 1.5], ['Fiorentina', -1.5, 2.6]]),
+      bk('b', [['Over', 4.5, 4.9], ['Under', 4.5, 1.16], ['Over', 5, 9.6], ['Under', 5, 1.06]],
+        [['Parma', 1, 1.9], ['Fiorentina', -1, 2], ['Parma', 1.5, 1.5], ['Fiorentina', -1.5, 2.6]]),
+      bk('c', [['Over', 5.5, 8.8], ['Under', 5.5, 1.05], ['Over', 6.5, 15], ['Under', 6.5, 1.06]],
+        [['Parma', 2, 1.6], ['Fiorentina', -2, 4], ['Parma', 2.5, 1.2], ['Fiorentina', -2.5, 4.8]]),
+      bk('d', [['Over', 5.5, 8.9], ['Under', 5.5, 1.05], ['Over', 6.5, 15], ['Under', 6.5, 1.06]],
+        [['Parma', 2, 1.6], ['Fiorentina', -2, 4], ['Parma', 2.5, 1.2], ['Fiorentina', -2.5, 4.8]]),
+    ] };
+    const y = extractExtraOdds(ev, CFG);
+    // 5.5: Over 8,85 < 9,55 della linea 5. 6.5: Over sale ma Under resta 1,06 come alla linea 5, non scende
+    assert.deepEqual(y.totals.map((t) => t.line), [4.5, 5]);
+    // handicap casa +2: Parma +2 a 1,60 è più alto di Parma +1.5 a 1,50; +2.5 torna coerente con +1.5
+    assert.deepEqual(y.spreads.map((t) => t.line), [1, 1.5, 2.5]);
+  });
+
+  test('Risultato esatto: "Como:1|Bologna:0" e "Bologna:1|Como:0" (ordine invertito) -> golCasa-golOspite', () => {
+    assert.equal(Object.keys(x.score).length, 28); // quelli di pinnacle: williamhill (45) li ha tutti
+    assert.equal(x.score['1-0'], 7.58); // pinnacle 8.15, williamhill 7 (Como:1|Bologna:0)
+    assert.equal(x.score['0-1'], 14.65); // pinnacle 16.29 (Como:0|Bologna:1), williamhill 13 (Bologna:1|Como:0)
+    const pin = extractExtraOdds(COMO, { ...CFG, preferredBookmakers: ['pinnacle'] }).score;
+    assert.deepEqual([pin['1-0'], pin['0-1']], [8.15, 16.29]);
+    // 10-0: solo williamhill, che non è il preferito
+    assert.deepEqual([x.score['10-0'], pin['10-0']], [undefined, undefined]);
+  });
+
+  test('linee a quarti, linee piccole e coppie spaiate fra bookmaker diversi non entrano', () => {
+    const ev = {
+      home_team: 'Inter', away_team: 'Milan',
+      bookmakers: [
+        { key: 'a', markets: [
+          { key: 'alternate_totals', outcomes: [{ name: 'Over', price: 2, point: 2.75 }, { name: 'Under', price: 1.8, point: 2.75 },
+            { name: 'Over', price: 1.9, point: 2.5 }, { name: 'Under', price: 1.9, point: 2.5 }, { name: 'Over', price: 2.4, point: 3 }] },
+          { key: 'alternate_spreads', outcomes: [{ name: 'Inter', price: 2.1, point: -1 }, { name: 'Inter', price: 1.6, point: -0.5 },
+            { name: 'Milan', price: 2.4, point: 0.5 }, { name: 'Inter', price: 2.2, point: -1.25 }, { name: 'Milan', price: 1.7, point: 1.25 }] },
+        ] },
+        { key: 'b', markets: [
+          { key: 'alternate_totals', outcomes: [{ name: 'Under', price: 1.6, point: 3 }] },
+          { key: 'alternate_spreads', outcomes: [{ name: 'Milan', price: 1.8, point: 1 }] },
+          { key: 'correct_score', outcomes: [{ name: 'Inter:1|Milan:0', price: 7 }, { name: 'Roma:1|Milan:0', price: 9 }] },
+        ] },
+      ],
+    };
+    // tutti e due preferiti: qui non conta il filtro dei 2 bookmaker
+    const both = { ...CFG, preferredBookmakers: ['a', 'b'] };
+    assert.deepEqual(extractExtraOdds(ev, both), { btts: null, totals: [], spreads: [], score: { '1-0': 7 } });
+    assert.deepEqual(extractExtraOdds({ ...ev, bookmakers: [] }, both), { btts: null, totals: [], spreads: [], score: {} });
+  });
+});
+
+describe('doppia chance e pareggio rimborsato calcolati dall\'1X2 (Como–Bologna)', () => {
+  // quote vere degli stessi bookmaker nella stessa risposta
+  const real = (key, name) => {
+    const prices = COMO.bookmakers.flatMap((b) => b.markets.filter((m) => m.key === key)).map((m) => m.outcomes.find((o) => o.name === name).price);
+    return prices.reduce((s, p) => s + p, 0) / prices.length;
+  };
+  const match = (cfg) => mk({ home: 'Como', away: 'Bologna', odds: { ...extractOdds(COMO, cfg), totals: null } });
+
+  test('con la media dei 25 bookmaker: 1-3% sotto le quote vere (il margine dell\'1X2 si somma)', () => {
+    const m = match(CFG);
+    assert.deepEqual(m.odds.h2h, { home: 1.57, draw: 4.01, away: 5.73 });
+    const pairs = [['dc', '1x', 'double_chance', 'Como or Draw'], ['dc', '12', 'double_chance', 'Bologna or Como'],
+      ['dc', 'x2', 'double_chance', 'Bologna or Draw'], ['dnb', 'home', 'draw_no_bet', 'Como'], ['dnb', 'away', 'draw_no_bet', 'Bologna']];
+    assert.deepEqual(pairs.map(([market, pick]) => getOdds(m, market, pick)), [1.13, 1.23, 2.36, 1.18, 4.3]);
+    for (const [market, pick, key, name] of pairs) {
+      const gap = getOdds(m, market, pick) / real(key, name) - 1;
+      assert.ok(Math.abs(gap) < 0.035, `${market} ${pick}: ${(gap * 100).toFixed(1)}%`);
+    }
+  });
+
+  test('con l\'1X2 di Pinnacle: le quote di Pinnacle al centesimo o quasi', () => {
+    const m = match({ ...CFG, preferredBookmakers: ['pinnacle'] });
+    // vere: dc 1.16 / 1.27 / 2.41, dnb 1.23 / 4.46
+    assert.deepEqual(['1x', '12', 'x2'].map((p) => getOdds(m, 'dc', p)), [1.16, 1.27, 2.4]);
+    assert.deepEqual(['home', 'away'].map((p) => getOdds(m, 'dnb', p)), [1.22, 4.44]);
+  });
+
+  test('offerte solo se la quota supera 1; senza 1X2 niente', () => {
+    const m = mk({ odds: { h2h: { home: 1.05, draw: 12, away: 30 }, totals: null } });
+    // 1/(1/1.05 + 1/12) = 0.97 (niente), 1/(1/1.05 + 1/30) = 1.014, 1/(1/12 + 1/30) = 8.571
+    assert.deepEqual(['1x', '12', 'x2'].map((p) => getOdds(m, 'dc', p)), [null, 1.01, 8.57]);
+    assert.deepEqual(['home', 'away'].map((p) => getOdds(m, 'dnb', p)), [null, 27.5]);
+    assert.equal(getOdds(mk({ odds: { h2h: null, totals: null } }), 'dc', '1x'), null);
+  });
+});
+
 test('normalizeScore: gol come stringhe abbinati per nome squadra; non conclusa o punteggio incompleto', () => {
   const ev = {
     id: '3876ad367184af2f8fc04a544fc894aa', sport_key: 'soccer_italy_serie_a', commence_time: '2026-11-29T19:45:00Z',
@@ -127,10 +263,16 @@ describe('matchPhase e canBet', () => {
     assert.equal(matchPhase({ ...m, status: 'void' }, T0 - DAY), 'void');
   });
 
-  test('si gioca solo prima del calcio d\'inizio e con il mercato quotato', () => {
-    assert.deepEqual([canBet(m, 'h2h', T0 - MIN), canBet(m, 'totals', T0 - MIN), canBet(m, 'h2h', T0)], [true, true, false]);
-    assert.equal(canBet(noTotals, 'totals', T0 - MIN), false);
+  test('si gioca solo prima del calcio d\'inizio e con la scelta quotata', () => {
+    const home = { market: 'h2h', pick: 'home' };
+    const over = { market: 'totals', pick: 'over' };
+    assert.deepEqual([canBet(m, home, T0 - MIN), canBet(m, over, T0 - MIN), canBet(m, home, T0)], [true, true, false]);
+    assert.equal(canBet(noTotals, over, T0 - MIN), false);
     assert.deepEqual([getOdds(m, 'totals', 'under'), getOdds(noTotals, 'totals', 'over')], [1.95, null]);
+    // mercati nuovi: dc calcolata dall'1X2; handicap solo con la linea scaricata
+    assert.equal(canBet(m, { market: 'dc', pick: '1x' }, T0 - MIN), true);
+    assert.equal(canBet(m, { market: 'spreads', pick: 'home', line: -1 }, T0 - MIN), false);
+    assert.equal(canBet(withExtra(), { market: 'spreads', pick: 'home', line: -1 }, T0 - MIN), true);
   });
 });
 
@@ -165,10 +307,34 @@ describe('validateBet', () => {
   });
 
   test('mercato, scelta, quota', () => {
-    assert.deepEqual(check({ ...ok, market: 'btts' }), no('Tipo di scommessa non valido: scegli 1 X 2 oppure Under/Over.'));
+    assert.deepEqual(check({ ...ok, market: 'corner' }), no('Tipo di scommessa non valido.'));
+    assert.deepEqual(check({ ...ok, market: 'toString' }), no('Tipo di scommessa non valido.'));
     assert.deepEqual(check({ ...ok, pick: 'over' }), no('Scelta non valida per questo tipo di scommessa.'));
     assert.deepEqual(check({ ...ok, market: 'totals', pick: 'under' }, { ...m, odds: { h2h: m.odds.h2h, totals: null } }),
       no('Quota non disponibile per questa scelta: riprova più tardi.'));
+  });
+
+  test('mercati nuovi: la scelta, la linea e il risultato devono esistere nella partita', () => {
+    const x = withExtra();
+    const valid = [
+      { market: 'dc', pick: '12' }, { market: 'dnb', pick: 'away' }, { market: 'btts', pick: 'no' },
+      { market: 'totals', pick: 'over', line: 3.5 }, { market: 'totals', pick: 'under', line: 2.5 },
+      { market: 'spreads', pick: 'away', line: -1 }, { market: 'score', pick: '2-1' },
+    ];
+    for (const sel of valid) assert.deepEqual(check({ ...ok, ...sel }, x), { ok: true }, JSON.stringify(sel));
+    const unavailable = no('Quota non disponibile per questa scelta: riprova più tardi.');
+    for (const sel of [
+      { market: 'totals', pick: 'over', line: 9.5 }, // linea che la partita non offre
+      { market: 'spreads', pick: 'home', line: -0.5 },
+      { market: 'spreads', pick: 'home' }, // handicap senza linea
+      { market: 'score', pick: '9-9' }, // risultato non quotato
+    ]) assert.deepEqual(check({ ...ok, ...sel }, x), unavailable, JSON.stringify(sel));
+    for (const sel of [{ market: 'btts', pick: 'si' }, { market: 'dc', pick: 'x1' }, { market: 'score', pick: '2:1' }, { market: 'score', pick: 'constructor' }]) {
+      assert.deepEqual(check({ ...ok, ...sel }, x), no('Scelta non valida per questo tipo di scommessa.'), JSON.stringify(sel));
+    }
+    // senza odds.extra restano solo i mercati calcolati dall'1X2
+    assert.deepEqual(check({ ...ok, market: 'btts', pick: 'yes' }), unavailable);
+    assert.deepEqual(check({ ...ok, market: 'dnb', pick: 'home' }), { ok: true });
   });
 
   test('puntata', () => {
@@ -195,6 +361,25 @@ describe('buildBet', () => {
   test('modifica: stesso id, placedAt conservato, quota attuale; h2h senza linea', () => {
     const bet = buildBet({ playerName: 'Anna', market: 'h2h', pick: 'draw', stake: 1 }, mk(), now, bt());
     assert.deepEqual([bet.id, bet.placedAt, bet.updatedAt, bet.odds, bet.line], ['anna__m1', '2026-12-01T10:00:00.000Z', nowIso, 3.4, null]);
+  });
+
+  test('mercati nuovi: quota e linea giuste bloccate; una giocata sola per partita', () => {
+    const x = withExtra();
+    const lock = (sel) => {
+      const bet = buildBet({ playerName: 'Anna', stake: 2, ...sel }, x, now);
+      return [bet.id, bet.market, bet.pick, bet.line, bet.odds];
+    };
+    assert.deepEqual(lock({ market: 'totals', pick: 'over' }), ['anna__m1', 'totals', 'over', 2.5, 1.85]); // linea principale
+    assert.deepEqual(lock({ market: 'totals', pick: 'over', line: 2.5 }), ['anna__m1', 'totals', 'over', 2.5, 1.85]);
+    assert.deepEqual(lock({ market: 'totals', pick: 'over', line: 3.5 }), ['anna__m1', 'totals', 'over', 3.5, 2.9]);
+    assert.deepEqual(lock({ market: 'totals', pick: 'under', line: 3 }), ['anna__m1', 'totals', 'under', 3, 1.62]);
+    assert.deepEqual(lock({ market: 'spreads', pick: 'home', line: -1 }), ['anna__m1', 'spreads', 'home', -1, 2.01]);
+    assert.deepEqual(lock({ market: 'spreads', pick: 'away', line: -1 }), ['anna__m1', 'spreads', 'away', -1, 1.85]);
+    // 1/(1/2.1 + 1/3.4) = 1.298; 2.1 · (1 − 1/3.4) = 1.482
+    assert.deepEqual(lock({ market: 'dc', pick: '1x' }), ['anna__m1', 'dc', '1x', null, 1.3]);
+    assert.deepEqual(lock({ market: 'dnb', pick: 'home', line: 7 }), ['anna__m1', 'dnb', 'home', null, 1.48]); // linea ignorata
+    assert.deepEqual(lock({ market: 'btts', pick: 'yes' }), ['anna__m1', 'btts', 'yes', null, 1.82]);
+    assert.deepEqual(lock({ market: 'score', pick: '2-1' }), ['anna__m1', 'score', '2-1', null, 8.06]);
   });
 });
 
@@ -235,8 +420,120 @@ describe('settleBet e potentialProfit', () => {
     assert.equal(computeStandings([bt()], [broken])[0].pending, 1);
   });
 
+  /** Esito di una giocata da 2 unità a quota 2 sul punteggio [casa, ospite]. */
+  const out = (market, pick, line, [home, away]) => settleBet(bt({ market, pick, line, stake: 2, odds: 2 }), fin(home, away)).outcome;
+
+  test('doppia chance: vince con uno dei due segni', () => {
+    assert.deepEqual([[1, 0], [1, 1], [0, 1]].map((s) => out('dc', '1x', null, s)), ['won', 'won', 'lost']);
+    assert.deepEqual([[1, 0], [1, 1], [0, 1]].map((s) => out('dc', '12', null, s)), ['won', 'lost', 'won']);
+    assert.deepEqual([[1, 0], [1, 1], [0, 1]].map((s) => out('dc', 'x2', null, s)), ['lost', 'won', 'won']);
+    assert.deepEqual(settleBet(bt({ market: 'dc', pick: 'x2', stake: 3, odds: 1.5 }), fin(2, 2)), is('won', 1.5));
+  });
+
+  test('pareggio rimborsato: pareggio -> nulla', () => {
+    assert.deepEqual([[2, 1], [1, 1], [0, 1]].map((s) => out('dnb', 'home', null, s)), ['won', 'void', 'lost']);
+    assert.deepEqual([[2, 1], [0, 0], [0, 1]].map((s) => out('dnb', 'away', null, s)), ['lost', 'void', 'won']);
+    assert.deepEqual(settleBet(bt({ market: 'dnb', pick: 'home', stake: 5, odds: 1.2 }), fin(3, 3)), is('void', 0));
+  });
+
+  test('gol / no gol', () => {
+    assert.deepEqual([[1, 1], [1, 0], [0, 2], [0, 0]].map((s) => out('btts', 'yes', null, s)), ['won', 'lost', 'lost', 'lost']);
+    assert.deepEqual([[1, 1], [1, 0], [0, 2], [0, 0]].map((s) => out('btts', 'no', null, s)), ['lost', 'won', 'won', 'won']);
+  });
+
+  test('Under/Over su linea alternativa: intera centrata -> nulla', () => {
+    assert.deepEqual([[2, 1], [3, 1], [1, 1]].map((s) => out('totals', 'over', 3, s)), ['void', 'won', 'lost']);
+    assert.deepEqual([[2, 1], [3, 1], [1, 1]].map((s) => out('totals', 'under', 3, s)), ['void', 'lost', 'won']);
+    assert.deepEqual([[2, 2], [2, 1]].map((s) => out('totals', 'over', 3.5, s)), ['won', 'lost']);
+    assert.deepEqual([[0, 0], [1, 0]].map((s) => out('totals', 'under', 0.5, s)), ['won', 'lost']);
+  });
+
+  test('handicap: line è della casa; pick away con line −1 = ospite +1; parità -> nulla', () => {
+    // casa −1: vince con due gol di scarto, nulla con uno
+    assert.deepEqual([[3, 1], [2, 1], [1, 1], [0, 1]].map((s) => out('spreads', 'home', -1, s)), ['won', 'void', 'lost', 'lost']);
+    // ospite +1 (stessa linea dall'altra parte)
+    assert.deepEqual([[3, 1], [2, 1], [1, 1], [0, 1]].map((s) => out('spreads', 'away', -1, s)), ['lost', 'void', 'won', 'won']);
+    // linee .5: mai nulla
+    assert.deepEqual([[2, 0], [2, 1], [1, 1]].map((s) => out('spreads', 'home', -1.5, s)), ['won', 'lost', 'lost']);
+    assert.deepEqual([[0, 2], [0, 1], [1, 1]].map((s) => out('spreads', 'away', 1.5, s)), ['won', 'lost', 'lost']); // ospite −1.5
+    // casa +1: nulla se perde di un gol
+    assert.deepEqual([[0, 1], [1, 1], [0, 2]].map((s) => out('spreads', 'home', 1, s)), ['void', 'won', 'lost']);
+    assert.deepEqual(settleBet(bt({ market: 'spreads', pick: 'home', line: -2, stake: 4, odds: 4.38 }), fin(3, 0)), is('won', 13.52));
+  });
+
+  test('risultato esatto', () => {
+    assert.deepEqual([[2, 1], [1, 2], [2, 0]].map((s) => out('score', '2-1', null, s)), ['won', 'lost', 'lost']);
+    assert.deepEqual(settleBet(bt({ market: 'score', pick: '0-0', stake: 1, odds: 11.44 }), fin(0, 0)), is('won', 10.44));
+  });
+
+  test('ogni mercato: partita annullata -> nulla; finita senza punteggio o da giocare -> in attesa', () => {
+    const bets = [['h2h', 'home', null], ['totals', 'over', 2.5], ['dc', '1x', null], ['dnb', 'away', null], ['btts', 'yes', null],
+      ['spreads', 'home', -1], ['score', '1-0', null]].map(([market, pick, line]) => bt({ market, pick, line }));
+    for (const bet of bets) {
+      assert.deepEqual(settleBet(bet, mk({ status: 'void' })), is('void', 0), bet.market);
+      assert.deepEqual(settleBet(bet, mk({ status: 'finished', score: null })), is('pending', 0), bet.market);
+      assert.deepEqual(settleBet(bet, mk()), is('pending', 0), bet.market);
+    }
+  });
+
   test('potentialProfit al centesimo', () => {
     assert.deepEqual([[3, 2.1], [10, 2.1], [3, 1.85], [7, 1.33]].map(([s, o]) => potentialProfit(s, o)), [3.3, 11, 2.55, 2.31]);
+  });
+});
+
+describe('getOdds e moreMarkets', () => {
+  test('getOdds: Under/Over senza linea o con la principale -> /odds; altre linee e handicap da odds.extra', () => {
+    const x = withExtra();
+    assert.deepEqual([getOdds(x, 'totals', 'over'), getOdds(x, 'totals', 'over', 2.5), getOdds(x, 'totals', 'over', null)], [1.85, 1.85, 1.85]);
+    assert.deepEqual([getOdds(x, 'totals', 'over', 3.5), getOdds(x, 'totals', 'under', 9.5)], [2.9, null]);
+    assert.deepEqual([getOdds(x, 'spreads', 'home', -1), getOdds(x, 'spreads', 'home', -0.5), getOdds(x, 'spreads', 'home')], [2.01, null, null]);
+    assert.deepEqual([getOdds(x, 'btts', 'no'), getOdds(x, 'score', '3-2'), getOdds(x, 'score', '9-9')], [2, 23.55, null]);
+    // senza odds.extra: niente mercati scaricati
+    for (const [market, pick, line] of [['btts', 'yes'], ['totals', 'over', 3.5], ['spreads', 'home', -1], ['score', '1-0']]) {
+      assert.equal(getOdds(mk(), market, pick, line), null, market);
+    }
+  });
+
+  test('gruppi in ordine, solo se hanno opzioni; Under/Over e handicap per linea crescente', () => {
+    const groups = moreMarkets(withExtra({ home: 'Como', away: 'Bologna' }));
+    assert.deepEqual(groups.map((g) => [g.market, g.title, g.options.length]), [
+      ['dc', 'Doppia chance', 3], ['dnb', 'Pareggio rimborsato', 2], ['btts', 'Gol / No gol', 2],
+      ['totals', 'Under/Over, altre linee', 14], ['spreads', 'Handicap', 10], ['score', 'Risultato esatto', 28],
+    ]);
+    const [dc, , btts, totals, spreads] = groups;
+    assert.deepEqual(dc.options, [
+      { market: 'dc', pick: '1x', line: null, odds: 1.3 }, { market: 'dc', pick: '12', line: null, odds: 1.27 },
+      { market: 'dc', pick: 'x2', line: null, odds: 1.65 },
+    ]);
+    assert.deepEqual(btts.options.map((o) => [o.pick, o.odds]), [['yes', 1.82], ['no', 2]]);
+    assert.deepEqual(totals.options.slice(0, 4).map((o) => [o.pick, o.line, o.odds]),
+      [['under', 1.5, 3.86], ['over', 1.5, 1.24], ['under', 2, 3.12], ['over', 2, 1.38]]);
+    assert.deepEqual(spreads.options.slice(8, 10).map((o) => [o.pick, o.line, o.odds]), [['home', -1, 2.01], ['away', -1, 1.85]]);
+  });
+
+  test('risultato esatto: vittorie casa, pareggi, vittorie ospite; poi per gol', () => {
+    const m = mk({ odds: { ...mk().odds, extra: { ...EXTRA, score: { '0-2': 30, '1-1': 7, '2-0': 8, '0-0': 11, '1-2': 16, '2-1': 9, '1-0': 7.5, '0-1': 14, '3-0': 12 } } } });
+    const score = moreMarkets(m).find((g) => g.market === 'score');
+    assert.deepEqual(score.options.map((o) => o.pick), ['1-0', '2-0', '2-1', '3-0', '0-0', '1-1', '0-1', '0-2', '1-2']);
+  });
+
+  test('senza odds.extra: solo doppia chance e pareggio rimborsato; senza 1X2 niente', () => {
+    assert.deepEqual(moreMarkets(mk()).map((g) => g.market), ['dc', 'dnb']);
+    assert.deepEqual(moreMarkets(mk({ odds: { h2h: null, totals: null } })), []);
+    // extra vuoto (l'API non aveva quote): come senza
+    const empty = { fetchedAt: '2026-12-04T10:00:00Z', btts: null, totals: [], spreads: [], score: {} };
+    assert.deepEqual(moreMarkets(mk({ odds: { ...mk().odds, extra: empty } })).map((g) => g.market), ['dc', 'dnb']);
+  });
+
+  test('handicap: stessa convenzione in estrazione, quote, etichette e chiusura', () => {
+    // «Bologna +1» nell'API è { name: 'Bologna', point: 1 }: per noi pick 'away' sulla linea della casa −1
+    const m = withExtra({ home: 'Como', away: 'Bologna' });
+    const option = moreMarkets(m).find((g) => g.market === 'spreads').options.find((o) => pickLabel(o, m) === 'Bologna +1');
+    assert.deepEqual(option, { market: 'spreads', pick: 'away', line: -1, odds: 1.85 }); // (1.86+1.85+1.83)/3
+    const bet = buildBet({ playerName: 'Anna', stake: 2, ...option }, m, T0 - HOUR);
+    assert.deepEqual([bet.line, bet.odds, pickLongLabel(bet, m)], [-1, 1.85, 'Handicap Bologna +1']);
+    const fin = (home, away) => ({ ...m, status: 'finished', score: { home, away } });
+    assert.deepEqual([fin(1, 1), fin(2, 1), fin(3, 1)].map((f) => settleBet(bet, f).outcome), ['won', 'void', 'lost']);
   });
 });
 
@@ -260,16 +557,36 @@ describe('formattazione', () => {
 
   test('etichette delle scelte', () => {
     const m = mk();
-    assert.deepEqual(['home', 'draw', 'away'].map((p) => pickLabel('h2h', p, m)), ['1', 'X', '2']);
-    assert.equal(pickLabel('totals', 'over', m), 'Over 2.5');
-    assert.equal(pickLabel('totals', 'under', { line: 3.5 }), 'Under 3.5'); // linea della giocata
-    assert.equal(pickLabel('totals', 'under', mk({ odds: { h2h: null, totals: null } })), 'Under 2.5');
-    assert.deepEqual(['home', 'draw', 'away'].map((p) => pickLongLabel('h2h', p, m)),
+    const h2h = (pick) => ({ market: 'h2h', pick });
+    assert.deepEqual(['home', 'draw', 'away'].map((p) => pickLabel(h2h(p), m)), ['1', 'X', '2']);
+    assert.equal(pickLabel({ market: 'totals', pick: 'over' }, m), 'Over 2.5');
+    assert.equal(pickLabel({ market: 'totals', pick: 'under', line: 3.5 }, m), 'Under 3.5'); // linea della giocata
+    assert.equal(pickLabel({ market: 'totals', pick: 'under' }, mk({ odds: { h2h: null, totals: null } })), 'Under 2.5');
+    assert.deepEqual(['home', 'draw', 'away'].map((p) => pickLongLabel(h2h(p), m)),
       ['Vittoria Inter Milan', 'Pareggio', 'Vittoria AC Milan']);
-    assert.equal(pickLongLabel('totals', 'under', m), 'Under 2.5 gol');
+    assert.equal(pickLongLabel({ market: 'totals', pick: 'under' }, m), 'Under 2.5 gol');
     // partita non più in calendario
-    assert.deepEqual(['home', 'away'].map((p) => pickLongLabel('h2h', p, { home: '', away: '' })),
-      ['Vittoria squadra di casa', 'Vittoria squadra ospite']);
+    assert.deepEqual(['home', 'away'].map((p) => pickLongLabel(h2h(p), {})), ['Vittoria squadra di casa', 'Vittoria squadra ospite']);
+  });
+
+  test('etichette dei mercati nuovi (corta e lunga); handicap con il segno vero e l\'ospite a −line', () => {
+    const m = mk({ home: 'Como', away: 'Bologna' });
+    const both = (market, pick, line = null) => [pickLabel({ market, pick, line }, m), pickLongLabel({ market, pick, line }, m)];
+    assert.deepEqual(both('dc', '1x'), ['1X', 'Doppia chance 1X (Como o pareggio)']);
+    assert.deepEqual(both('dc', '12'), ['12', 'Doppia chance 12 (Como o Bologna)']);
+    assert.deepEqual(both('dc', 'x2'), ['X2', 'Doppia chance X2 (pareggio o Bologna)']);
+    assert.deepEqual(both('dnb', 'home'), ['1 rimb.', 'Como, pareggio rimborsato']);
+    assert.deepEqual(both('dnb', 'away'), ['2 rimb.', 'Bologna, pareggio rimborsato']);
+    assert.deepEqual(both('btts', 'yes'), ['Gol', 'Gol: segnano entrambe']);
+    assert.deepEqual(both('btts', 'no'), ['No gol', 'No gol: almeno una non segna']);
+    assert.deepEqual(both('totals', 'over', 3.5), ['Over 3.5', 'Over 3.5 gol']);
+    assert.deepEqual(both('totals', 'under', 1), ['Under 1', 'Under 1 gol']);
+    assert.deepEqual(both('spreads', 'home', -1), ['Como −1', 'Handicap Como −1']);
+    assert.deepEqual(both('spreads', 'away', -1), ['Bologna +1', 'Handicap Bologna +1']);
+    assert.deepEqual(both('spreads', 'home', 1.5), ['Como +1.5', 'Handicap Como +1.5']);
+    assert.deepEqual(both('spreads', 'away', 1.5), ['Bologna −1.5', 'Handicap Bologna −1.5']);
+    assert.deepEqual(both('score', '2-1'), ['2-1', 'Risultato esatto Como 2–1 Bologna']);
+    assert.equal(pickLongLabel({ market: 'score', pick: '0-3', line: null }, {}), 'Risultato esatto squadra di casa 0–3 squadra ospite');
   });
 });
 

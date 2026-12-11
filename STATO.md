@@ -97,3 +97,53 @@ registrazione, una giocata, controllo dei commit in `data/league.json`.
   `D:\Tesisti\TEMP\claude\7803614df9adf41c\0848b2a8-2437-408a-bd6e-88621a484155\scratchpad`:
   risposte vere dell'API (`odds.json`, `scores.json`), script che guida Edge (`ui-check\walk.mjs`) e screenshot
   della prima interfaccia (`ui-check\shots\`).
+
+## Pubblicato (2 dicembre 2026, sera)
+
+- Repository pubblico `MarcelloPelosiUnina/FantaLocubiaTipsterLeague`, sito su
+  https://marcellopelosiunina.github.io/FantaLocubiaTipsterLeague/ (risponde, `config.js` con `repo` impostato).
+- L'Action delle quote ha funzionato: 10 partite in `data/matches.json`, quindi il secret `ODDS_API_KEY` c'è.
+- Il file `api` non è stato caricato. `.gitignore` non è nel repository (caricamento dal sito): non serve finché non si usa git.
+- Una esecuzione di «Pubblica il sito» avviata a mano è fallita con «No artifacts named github-pages»; quella
+  precedente, con gli stessi file, era riuscita. Probabile errore temporaneo di GitHub.
+- GitHub accetta scritture dal sito (preflight CORS verificato). Nessuna scrittura reale fatta dal revisore.
+- Il primo token creato vale per **tutti** i repository dell'account ed è stato incollato in chat:
+  da sostituire con uno limitato a questo repository. Il token non è scritto in nessun file.
+
+## Annullamento delle giocate (4 dicembre 2026)
+
+- Fatto e rivisto: «Annulla giocata» fino al calcio d'inizio (`store.cancelBet`, conferma nel riquadro «La tua
+  giocata»). Annullamento arrivato a GitHub dopo l'inizio → giocata rimessa. Il revisore ha aggiunto un controllo
+  con l'orologio del telefono in `app.js` per non fare scritture inutili. Test 99 su 99.
+- Provato in Edge su una copia dei dati reali con GitHub simulato; mai provato con scritture vere.
+- Da caricare su GitHub (dal sito, «Upload files»): `site/js/core/store.js`, `site/js/app.js`, `site/js/ui/views.js`,
+  `site/css/style.css`, `tests/store.test.js`, `SPEC.md`. **Mai ricaricare `data/`** dalla copia locale: è vuota.
+
+## Più mercati (11 dicembre 2026) — PRONTO, DA CARICARE SU GITHUB
+
+Richiesta: più tipi di scommessa possibile, compatibili con i 500 crediti al mese. Progetto in SPEC.md, sezione «Più mercati».
+
+- **Mercati attivi**: doppia chance e pareggio rimborsato (calcolati dall'1X2, 0 crediti); Gol/No gol, Under/Over su
+  altre linee, handicap (3 crediti a partita, una volta sola a meno di 48 ore dal via). Risultato esatto: nel codice
+  ma spento (scelta dell'utente: scambio alla pari con Gol/No gol). Circa 30 scommesse per partita.
+- **Scartati**: primo tempo, angoli, cartellini, marcatori (l'API non dà i dati per chiuderli); ricavare tutto dal
+  risultato esatto (quote troppo lontane dalle vere).
+- **Budget**: caso peggiore ~350 base + 150 = 500; misurato ~165 base. Protezione: sotto 100 crediti niente extra.
+- **Filtri sulle linee** (decisi in revisione sui dati veri): almeno 2 bookmaker o un preferito; quote ≥ 1,05;
+  una linea che contraddice la precedente si scarta.
+- **Verificato dal revisore**: 134 test verdi; classifica identica sulle 69 giocate vere; API vera: 3 crediti a
+  partita, 404 su evento inesistente costa 0; estrazione su 3 partite vere coerente; giro in Edge headless
+  (dati di esempio + copia dei dati veri con GitHub finto) senza problemi; schermate guardate a 390 px chiaro/scuro
+  e 1280 px.
+- **Non verificato**: l'Action vera con lo script nuovo, scritture vere di giocate sui mercati nuovi, telefoni veri.
+- **File da caricare**: cartella `da-caricare/` nella radice del progetto (in `.gitignore`); mai `data/`.
+- **Scoperto**: GitHub esegue l'Action ~2 volte al giorno invece che ogni 30 minuti (20 esecuzioni in 9 giorni):
+  i risultati arrivano con 10–16 ore di ritardo. Possibile rimedio non applicato: cron su minuti meno affollati
+  (es. `13,43 * * * *`) in `.github/workflows/aggiorna.yml`.
+- Crediti all'11 dicembre: 414 su 500.
+
+## Idee rimandate
+
+- **Più giocate sulla stessa partita** (chiesta e poi rimandata dall'utente il 4 dicembre 2026). Opzioni proposte:
+  una per casella (fino a 5 per partita, consigliata), una per tipo (1X2 + Under/Over), libere. Nessuna scelta fatta.
+  Oggi l'id della giocata è `giocatore__partita`: andrà ripensato, tenendo validi i dati già salvati.

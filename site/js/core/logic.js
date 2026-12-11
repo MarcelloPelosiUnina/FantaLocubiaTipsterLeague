@@ -1,12 +1,11 @@
 // Tipster League — regole del gioco. Funzioni pure (niente DOM, rete o storage):
 // le usano il sito, lo script dell'Action e i test.
-// I dati li scrive solo il nostro codice, quindi si valida solo ai confini: le risposte di
-// The Odds API (normalizeEvent, extractOdds, normalizeScore) e il form della giocata (validateBet).
+// I dati li scrive solo il nostro codice, quindi si valida solo ai confini: le risposte di The Odds API
+// (normalizeEvent, extractOdds, extractExtraOdds, normalizeScore) e il form della giocata (validateBet).
 
 const MINUTE = 60 * 1000;
 const DAY = 24 * 60 * MINUTE;
 const THREE_DAYS = 3 * DAY;
-const PICKS = { h2h: ['home', 'draw', 'away'], totals: ['over', 'under'] };
 const FORM = { won: 'W', lost: 'L', void: 'V' };
 
 const clean = (s) => String(s ?? '').trim().replace(/\s+/g, ' ');
@@ -51,35 +50,82 @@ export function normalizeEvent(apiEvent) {
   return { id: apiEvent.id, home, away, commence: isoUtc(ms) };
 }
 
-// Prezzi di un mercato: dal primo bookmaker preferito che lo ha completo, altrimenti media di
-// tutti quelli che lo hanno completo. names: campo -> nome dell'esito nell'API.
-function marketOdds(apiEvent, cfg, key, names, point) {
-  const complete = [];
-  for (const b of apiEvent.bookmakers ?? []) {
-    const outcomes = b.markets?.find((m) => m.key === key)?.outcomes ?? [];
-    const prices = {};
-    for (const [field, name] of Object.entries(names)) {
-      prices[field] = Number(outcomes.find((o) => o.name === name && o.point === point)?.price);
-    }
-    if (Object.values(prices).every((p) => p > 1)) complete.push({ key: b.key, prices });
-  }
-  if (complete.length === 0) return null;
+/** Esiti di un mercato per ogni bookmaker: [{ key, outcomes }] ([] se quel bookmaker non lo ha). */
+const offers = (apiEvent, key) => (apiEvent.bookmakers ?? [])
+  .map((b) => ({ key: b.key, outcomes: b.markets?.find((m) => m.key === key)?.outcomes ?? [] }));
+
+// list: [{ key, prices: { campo: prezzo } }]. Prezzi del primo bookmaker preferito che li ha tutti,
+// altrimenti media di tutti quelli che li hanno tutti, se sono almeno min; altrimenti null.
+function choose(list, cfg, min = 1) {
+  const complete = list.filter((c) => Object.values(c.prices).every((p) => p > 1));
   const preferred = cfg.preferredBookmakers.map((k) => complete.find((c) => c.key === k)).find(Boolean);
+  if (!preferred && complete.length < min) return null;
   const out = {};
-  for (const field of Object.keys(names)) {
+  for (const field of Object.keys(complete[0].prices)) {
     const sum = complete.reduce((s, c) => s + c.prices[field], 0);
     out[field] = round2(preferred ? preferred.prices[field] : sum / complete.length);
   }
   return out;
 }
 
+// Un mercato con esiti noti. names: campo -> [nome dell'esito nell'API, point] (senza point: undefined).
+function marketOdds(apiEvent, cfg, key, names, min) {
+  return choose(offers(apiEvent, key).map(({ key: bookmaker, outcomes }) => ({
+    key: bookmaker,
+    prices: Object.fromEntries(Object.entries(names).map(([field, [name, point]]) =>
+      [field, Number(outcomes.find((o) => o.name === name && o.point === point)?.price)])),
+  })), cfg, min);
+}
+
 /** Quote di un evento di /odds -> { h2h: { home, draw, away } | null, totals: { line, over, under } | null }. */
 export function extractOdds(apiEvent, cfg) {
   const line = cfg.totalsLine;
-  // gli esiti h2h non hanno point: undefined === undefined
-  const h2h = marketOdds(apiEvent, cfg, 'h2h', { home: apiEvent.home_team, draw: 'Draw', away: apiEvent.away_team });
-  const totals = marketOdds(apiEvent, cfg, 'totals', { over: 'Over', under: 'Under' }, line);
+  const h2h = marketOdds(apiEvent, cfg, 'h2h', { home: [apiEvent.home_team], draw: ['Draw'], away: [apiEvent.away_team] });
+  const totals = marketOdds(apiEvent, cfg, 'totals', { over: ['Over', line], under: ['Under', line] });
   return { h2h, totals: totals && { line, ...totals } };
+}
+
+/**
+ * Quote di /events/{id}/odds -> { btts: { yes, no } | null, totals: [{ line, over, under }],
+ * spreads: [{ line, home, away }], score: { 'golCasa-golOspite': quota } }. Linee crescenti.
+ * Totals: linee diverse da cfg.totalsLine. Spreads: line è l'handicap della casa (l'ospite ha −line), |line| ≥ 1.
+ * Qui pochi bookmaker quotano ogni esito e la media di uno solo dava quote incoerenti fra linee vicine:
+ * servono almeno 2 bookmaker, o un preferito. Una linea con una quota sotto 1,05 (vincita quasi zero) non c'è,
+ * e nemmeno una linea le cui quote contraddicono quelle della linea prima.
+ */
+export function extractExtraOdds(apiEvent, cfg) {
+  const { home_team: home, away_team: away } = apiEvent;
+  // Solo linee .0 e .5: quelle a quarti dividono la puntata su due linee
+  const linesOf = (key, name) => [...new Set(offers(apiEvent, key)
+    .flatMap((b) => b.outcomes.filter((o) => !name || o.name === name).map((o) => o.point)))]
+    .filter((line) => Number.isInteger(line * 2)).sort((a, b) => a - b);
+  // Ogni linea ha la media di bookmaker diversi: salendo di linea la quota `up` deve salire e `down` scendere,
+  // altrimenti la linea contraddice la precedente (Over 5 più alto di Over 5.5) e si scarta
+  const byLine = (key, lines, names, up, down) => lines.reduce((kept, line) => {
+    const q = marketOdds(apiEvent, cfg, key, names(line), 2);
+    const last = kept.at(-1);
+    const ok = q && Object.values(q).every((p) => p >= 1.05) && (!last || (q[up] > last[up] && q[down] < last[down]));
+    return ok ? [...kept, { line, ...q }] : kept;
+  }, []);
+  // Risultato esatto: "Como:1|Bologna:2" -> '1-2'. L'ordine delle squadre nel nome cambia da bookmaker a bookmaker.
+  const byScore = {};
+  for (const { key, outcomes } of offers(apiEvent, 'correct_score')) {
+    for (const o of outcomes) {
+      const goals = Object.fromEntries(String(o.name).split('|').map((part) => part.split(':')));
+      if (!/^\d+$/.test(goals[home]) || !/^\d+$/.test(goals[away])) continue;
+      (byScore[`${Number(goals[home])}-${Number(goals[away])}`] ??= []).push({ key, prices: { q: Number(o.price) } });
+    }
+  }
+  const score = Object.fromEntries(Object.entries(byScore).map(([result, list]) => [result, choose(list, cfg, 2)?.q])
+    .filter(([, q]) => q));
+  return {
+    btts: marketOdds(apiEvent, cfg, 'btts', { yes: ['Yes'], no: ['No'] }, 2),
+    totals: byLine('alternate_totals', linesOf('alternate_totals').filter((l) => l !== cfg.totalsLine),
+      (l) => ({ over: ['Over', l], under: ['Under', l] }), 'over', 'under'),
+    spreads: byLine('alternate_spreads', linesOf('alternate_spreads', home).filter((l) => Math.abs(l) >= 1),
+      (l) => ({ home: [home, l], away: [away, -l] }), 'away', 'home'),
+    score,
+  };
 }
 
 /** Evento di /scores -> { id, completed, score: { home, away } | null }; null senza id. */
@@ -109,16 +155,96 @@ export function matchPhase(match, now, durationMin = 110) {
   return 'awaiting';
 }
 
-/** Quota attuale di una scelta, o null se il mercato non è quotato. */
-export function getOdds(match, market, pick) {
-  return match.odds[market]?.[pick] ?? null;
+const sign = (home, away) => (home > away ? 'home' : home < away ? 'away' : 'draw');
+const signed = (n) => (n > 0 ? `+${n}` : `−${-n}`); // segno meno vero
+const withLong = (short, long) => [short, long(short)];
+// Doppia chance e pareggio rimborsato si calcolano dall'1X2: quota offerta solo se > 1
+const offer = (q) => (round2(q) > 1 ? round2(q) : null);
+
+/**
+ * I mercati. picks: scelte ammesse (score: qualunque 'golCasa-golOspite' quotato).
+ * quotes(odds, line) -> { scelta: quota }. won(pick, golCasa, golOspite, line) -> true vinta, false persa,
+ * null nulla (rimborso). label(pick, line, casa, ospite) -> [etichetta corta, lunga].
+ */
+const MARKETS = {
+  h2h: {
+    picks: ['home', 'draw', 'away'],
+    quotes: (o) => o.h2h,
+    won: (p, h, a) => p === sign(h, a),
+    label: (p, line, H, A) => ({ home: ['1', `Vittoria ${H}`], draw: ['X', 'Pareggio'], away: ['2', `Vittoria ${A}`] })[p],
+  },
+  dc: {
+    title: 'Doppia chance', picks: ['1x', '12', 'x2'],
+    quotes: ({ h2h: q }) => q && {
+      '1x': offer(1 / (1 / q.home + 1 / q.draw)), 12: offer(1 / (1 / q.home + 1 / q.away)), x2: offer(1 / (1 / q.draw + 1 / q.away)),
+    },
+    won: (p, h, a) => p.includes({ home: '1', draw: 'x', away: '2' }[sign(h, a)]),
+    label: (p, line, H, A) => withLong(p.toUpperCase(),
+      (s) => `Doppia chance ${s} (${{ '1x': `${H} o pareggio`, 12: `${H} o ${A}`, x2: `pareggio o ${A}` }[p]})`),
+  },
+  dnb: {
+    title: 'Pareggio rimborsato', picks: ['home', 'away'],
+    quotes: ({ h2h: q }) => q && { home: offer(q.home * (1 - 1 / q.draw)), away: offer(q.away * (1 - 1 / q.draw)) },
+    won: (p, h, a) => (h === a ? null : p === sign(h, a)),
+    label: (p, line, H, A) => (p === 'home' ? ['1 rimb.', `${H}, pareggio rimborsato`] : ['2 rimb.', `${A}, pareggio rimborsato`]),
+  },
+  btts: {
+    title: 'Gol / No gol', picks: ['yes', 'no'],
+    quotes: (o) => o.extra?.btts,
+    won: (p, h, a) => p === (h > 0 && a > 0 ? 'yes' : 'no'),
+    label: (p) => (p === 'yes' ? ['Gol', 'Gol: segnano entrambe'] : ['No gol', 'No gol: almeno una non segna']),
+  },
+  totals: {
+    title: 'Under/Over, altre linee', picks: ['under', 'over'],
+    // senza linea, o con quella principale, valgono le quote di /odds
+    quotes: (o, line) => (line == null || line === o.totals?.line ? o.totals : o.extra?.totals.find((t) => t.line === line)),
+    won: (p, h, a, line) => (h + a === line ? null : p === (h + a > line ? 'over' : 'under')),
+    label: (p, line) => withLong(`${p === 'over' ? 'Over' : 'Under'} ${line}`, (s) => `${s} gol`),
+  },
+  spreads: {
+    title: 'Handicap', picks: ['home', 'away'],
+    quotes: (o, line) => o.extra?.spreads.find((s) => s.line === line),
+    won: (p, h, a, line) => (h + line === a ? null : p === sign(h + line, a)),
+    label: (p, line, H, A) => withLong(p === 'home' ? `${H} ${signed(line)}` : `${A} ${signed(-line)}`, (s) => `Handicap ${s}`),
+  },
+  score: {
+    title: 'Risultato esatto', picks: null,
+    quotes: (o) => o.extra?.score,
+    won: (p, h, a) => p === `${h}-${a}`,
+    label: (p, line, H, A) => [p, `Risultato esatto ${H} ${p.replace('-', '–')} ${A}`],
+  },
+};
+
+/** Quota attuale di una scelta, o null se non è quotata. Per totals senza line: la linea principale. */
+export function getOdds(match, market, pick, line) {
+  return MARKETS[market].quotes(match.odds, line)?.[pick] ?? null;
 }
 
-export function canBet(match, market, now) {
-  return matchPhase(match, now) === 'upcoming' && match.odds[market] != null;
+/** sel = { market, pick, line }: si può ancora giocare quella scelta? */
+export function canBet(match, sel, now) {
+  return matchPhase(match, now) === 'upcoming' && getOdds(match, sel.market, sel.pick, sel.line) !== null;
 }
 
-/** input dal form: { playerName, market, pick, stake (numero o stringa) }. */
+// Risultati esatti: vittorie casa, pareggi, vittorie ospite; poi gol di chi vince, poi dell'altra squadra
+const scoreRank = (result) => {
+  const [h, a] = result.split('-').map(Number);
+  return (h > a ? 0 : h === a ? 1 : 2) * 1e4 + Math.max(h, a) * 100 + Math.min(h, a);
+};
+
+/** Scommesse oltre le cinque caselle -> [{ market, title, options: [{ market, pick, line, odds }] }], solo gruppi non vuoti. */
+export function moreMarkets(match) {
+  const x = match.odds.extra;
+  const lines = { totals: x?.totals ?? [], spreads: x?.spreads ?? [] };
+  return ['dc', 'dnb', 'btts', 'totals', 'spreads', 'score'].map((market) => {
+    const { title, picks } = MARKETS[market];
+    const options = (lines[market]?.map((t) => t.line) ?? [null]).flatMap((line) =>
+      (picks ?? Object.keys(x?.score ?? {}).sort((a, b) => scoreRank(a) - scoreRank(b)))
+        .map((pick) => ({ market, pick, line, odds: getOdds(match, market, pick, line) })));
+    return { market, title, options: options.filter((o) => o.odds !== null) };
+  }).filter((group) => group.options.length > 0);
+}
+
+/** input dal form: { playerName, market, pick, line (numero, facoltativa), stake (numero o stringa) }. */
 export function validateBet(input, match, now, cfg) {
   const fail = (error) => ({ ok: false, error });
   const name = clean(input.playerName);
@@ -132,10 +258,11 @@ export function validateBet(input, match, now, cfg) {
   if (phase === 'finished') return fail('La partita è già terminata: non si accettano pronostici.');
   if (phase !== 'upcoming') return fail('La partita è già iniziata: i pronostici sono chiusi.');
 
-  const { market, pick } = input;
-  if (!Object.hasOwn(PICKS, market)) return fail('Tipo di scommessa non valido: scegli 1 X 2 oppure Under/Over.');
-  if (!PICKS[market].includes(pick)) return fail('Scelta non valida per questo tipo di scommessa.');
-  if (getOdds(match, market, pick) === null) return fail('Quota non disponibile per questa scelta: riprova più tardi.');
+  const { market, pick, line } = input;
+  if (!Object.hasOwn(MARKETS, market)) return fail('Tipo di scommessa non valido.');
+  if (!(MARKETS[market].picks?.includes(pick) ?? /^\d+-\d+$/.test(pick))) return fail('Scelta non valida per questo tipo di scommessa.');
+  // anche una linea o un risultato che la partita non offre
+  if (getOdds(match, market, pick, line) === null) return fail('Quota non disponibile per questa scelta: riprova più tardi.');
 
   const stake = /^\s*-?\d+(\.\d+)?\s*$/.test(input.stake) ? Number(input.stake) : NaN;
   const range = `fra ${cfg.minStake} e ${cfg.maxStake} unità`;
@@ -157,9 +284,9 @@ export function buildBet(input, match, now, existingBet) {
     matchId: match.id,
     market: input.market,
     pick: input.pick,
-    line: input.market === 'totals' ? match.odds.totals.line : null,
+    line: { totals: input.line ?? match.odds.totals?.line, spreads: input.line }[input.market] ?? null,
     stake: Number(input.stake),
-    odds: getOdds(match, input.market, input.pick),
+    odds: getOdds(match, input.market, input.pick, input.line),
     placedAt: existingBet ? existingBet.placedAt : nowIso,
     updatedAt: nowIso,
   };
@@ -170,15 +297,9 @@ export function settleBet(bet, match) {
   if (match?.status === 'void') return { outcome: 'void', profit: 0 };
   // finita senza punteggio: data/matches.json corretto a mano male, si aspetta
   if (match?.status !== 'finished' || !match.score) return { outcome: 'pending', profit: 0 };
-  const { home, away } = match.score;
-  let won;
-  if (bet.market === 'h2h') {
-    won = bet.pick === 'home' ? home > away : bet.pick === 'away' ? away > home : home === away;
-  } else {
-    const goals = home + away;
-    if (goals === bet.line) return { outcome: 'void', profit: 0 }; // linea intera: rimborso
-    won = bet.pick === 'over' ? goals > bet.line : goals < bet.line;
-  }
+  // null: rimborso (linea intera centrata, pareggio con «pareggio rimborsato»)
+  const won = MARKETS[bet.market].won(bet.pick, match.score.home, match.score.away, bet.line);
+  if (won === null) return { outcome: 'void', profit: 0 };
   return won ? { outcome: 'won', profit: potentialProfit(bet.stake, bet.odds) } : { outcome: 'lost', profit: -bet.stake };
 }
 
@@ -237,19 +358,21 @@ export function formatOdds(n) {
   return n > 0 ? round2(n).toFixed(2).replace('.', ',') : '–';
 }
 
-/** "1" / "X" / "2" / "Over 2.5" / "Under 2.5". match: partita, oppure { line } di una giocata. */
-export function pickLabel(market, pick, match) {
-  if (market === 'h2h') return { home: '1', draw: 'X', away: '2' }[pick];
-  const line = match.odds?.totals?.line ?? match.line ?? 2.5;
-  return `${pick === 'over' ? 'Over' : 'Under'} ${line}`;
+// sel = { market, pick, line }: una giocata (vale la sua linea) o un'opzione. Under/Over senza linea:
+// quella principale della partita. match: la partita, o {} se non è più in calendario.
+function labels({ market, pick, line }, match) {
+  return MARKETS[market].label(pick, line ?? match.odds?.totals?.line ?? 2.5,
+    match.home || 'squadra di casa', match.away || 'squadra ospite');
 }
 
-/** "Vittoria Inter", "Pareggio", "Over 2.5 gol". */
-export function pickLongLabel(market, pick, match) {
-  if (market === 'totals') return `${pickLabel(market, pick, match)} gol`;
-  if (pick === 'home') return `Vittoria ${match.home || 'squadra di casa'}`;
-  if (pick === 'away') return `Vittoria ${match.away || 'squadra ospite'}`;
-  return 'Pareggio';
+/** "1", "X", "Over 2.5", "1X", "1 rimb.", "Gol", "Como −1", "2-1". */
+export function pickLabel(sel, match) {
+  return labels(sel, match)[0];
+}
+
+/** "Vittoria Como", "Over 2.5 gol", "Doppia chance 1X (Como o pareggio)", "Handicap Bologna +1"… */
+export function pickLongLabel(sel, match) {
+  return labels(sel, match)[1];
 }
 
 // ---------------------------------------------------------------------------

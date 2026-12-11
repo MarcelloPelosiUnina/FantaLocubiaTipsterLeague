@@ -61,7 +61,7 @@ repository (pubblico)
 
 ## Non-obiettivi
 
-Sicurezza vera, recupero PIN, notifiche, multi-lega, altri campionati, scommesse multiple, altri mercati, offline.
+Sicurezza vera, recupero PIN, notifiche, multi-lega, altri campionati, scommesse multiple, offline. Mercati che non si chiudono dal risultato finale (primo tempo, angoli, cartellini, marcatori).
 
 ## Modello dati
 
@@ -72,7 +72,7 @@ Match  = { id, home, away, commence /*ISO UTC*/,
            odds: { h2h: { home, draw, away } | null, totals: { line, over, under } | null } }
 
 Bet    = { id /* `${playerId}__${matchId}` */, playerId, playerName, matchId,
-           market: 'h2h' | 'totals', pick, line, stake, odds, placedAt, updatedAt }
+           market: 'h2h' | 'totals' | … (vedi «Più mercati»), pick, line, stake, odds, placedAt, updatedAt }
 
 Player = { id /*slugify(name)*/, name, pinHash, createdAt }
 ```
@@ -118,8 +118,8 @@ normalizeEvent(apiEvent) -> { id, home, away, commence } | null
 extractOdds(apiEvent, cfg) -> { h2h, totals }          // bookmaker preferito, altrimenti media
 normalizeScore(apiEvent) -> { id, completed, score } | null
 matchPhase(match, now, durationMin = 110) -> 'upcoming'|'live'|'awaiting'|'finished'|'void'
-getOdds(match, market, pick) -> quota | null
-canBet(match, market, now)
+getOdds(match, market, pick, line?) -> quota | null
+canBet(match, sel, now)                 // sel = { market, pick, line }
 validateBet(input, match, now, cfg) -> { ok } | { ok:false, error /*italiano*/ }
 buildBet(input, match, now, existingBet) -> Bet
 settleBet(bet, match) -> { outcome: 'pending'|'won'|'lost'|'void', profit }
@@ -293,6 +293,150 @@ giocate: dopo l'inizio non si annulla più, nemmeno spostando l'orologio del tel
   per le giocate altrui. Dopo l'annullamento si può giocare di nuovo la stessa partita.
 - **Regole**: una riga che dice che la giocata si può cambiare o annullare fino al calcio d'inizio.
 - **Dati**: nessun campo nuovo; i file `data/*.json` già in uso restano validi.
+
+## Più mercati (aggiunta dell'11 dicembre 2026, con la lega in corso)
+
+Obiettivo dell'utente: il maggior numero possibile di tipi di scommessa oltre a 1X2 e Under/Over 2.5.
+
+### Cosa offre l'API (verificato con chiamate vere su Como–Bologna, regione `eu`)
+
+| Mercato API | Bookmaker | Si può chiudere dal risultato finale? | Scelta |
+|---|---|---|---|
+| `h2h`, `totals` 2.5 | 25, 18 | sì | già presenti |
+| `double_chance` | 5 | sì | **sì, ma calcolata da 1X2** (0 crediti; sui dati veri la calcolata è 1,5–3% sotto la media reale) |
+| `draw_no_bet` | 2 | sì (pareggio = rimborso) | **sì, calcolata da 1X2** (0 crediti) |
+| `btts` | 4 | sì | **sì** |
+| `alternate_totals` (0.5 … 7.5) | 6 | sì | **sì**, linee .0 e .5 |
+| `alternate_spreads` (handicap) | 4 | sì | **sì**, linee .0 e .5 con \|linea\| ≥ 1 |
+| `correct_score` | 2 | sì | supportato, ma **non attivo** (scelta dell'utente, budget) |
+| `team_totals`, `alternate_team_totals` | 1 | sì | no: un solo bookmaker, 2 crediti per poche linee |
+| primo tempo (`h2h_3_way_h1`, `totals_h1`, `btts_h1`, …), `halftime_fulltime` | 1–2 | **no** | no: `/scores` dà solo il risultato finale |
+| calci d'angolo, cartellini, marcatori | 1–2 | **no** | no: l'API non dà quei dati a fine partita |
+
+### Budget crediti (vincolo dell'utente: i mercati devono stare nei 500 crediti al mese, per tutte le partite)
+
+I mercati aggiuntivi si scaricano **una partita alla volta** (`/events/{id}/odds`), **una volta sola per partita**
+(a meno di 48 ore dal calcio d'inizio), e costano 1 credito per mercato restituito.
+
+| Voce | Caso peggiore (Action puntuale, mese da 31 giorni e 5 giornate) | Misurato (2–11 dicembre) |
+|---|---|---|
+| Quote 1X2 + U/O: 2 crediti ogni 6 ore | 248 | ~120 al mese: GitHub esegue l'Action ~2 volte al giorno, non ogni 30 minuti |
+| Risultati: 2 crediti a chiamata, ~10 per giornata | 100 | ~50 al mese |
+| **Base** | **~350** | **~165** |
+| Rimasti per i mercati aggiuntivi | ~150 | ~335 |
+| Ogni mercato aggiuntivo: 1 credito × 50 partite | 50 | 40–50 |
+
+Quindi: **3 mercati a pagamento** (150 crediti) stanno nei 500 anche nel caso peggiore; il quarto no.
+Scelta dell'utente (11 dicembre): `btts` (Gol / No gol), `alternate_totals`, `alternate_spreads`.
+`correct_score` (risultato esatto) resta **supportato dal codice ma fuori dalla configurazione**: costa come gli
+altri (1 credito a partita, +40–50 al mese), quindi è uno scambio alla pari con uno dei tre.
+Doppia chance e pareggio rimborsato sono calcolati dall'1X2: 0 crediti.
+Scartato: calcolare gli altri mercati dal risultato esatto (provato sui dati veri: 1X2 ricostruito 1,65/4,42/4,41
+contro 1,57/4,01/5,73 reale; Over 3.5 a 2,36 contro 2,90). Troppo lontano dalle quote vere.
+
+Protezione: se i crediti rimasti scendono sotto `extraReserve` (100) lo script salta i mercati aggiuntivi, così
+quote e risultati non restano mai senza crediti.
+
+### Dati (compatibili con quelli già salvati)
+
+```js
+match.odds = {
+  h2h, totals,                 // invariati
+  extra: {                     // assente finché non scaricato
+    fetchedAt,                 // ISO
+    btts:    { yes, no } | null,
+    totals:  [{ line, over, under }],   // linee diverse da cfg.totalsLine, crescenti
+    spreads: [{ line, home, away }],    // line = handicap della squadra di CASA (l'ospite ha −line), crescenti
+    score:   { '1-0': 8.15, ... },      // 'golCasa-golOspite'
+  },
+}
+data/matches.json: in più `creditsRemaining` (numero, dall'header x-requests-remaining dell'ultima chiamata)
+```
+
+Giocata: stessi campi. `market` ∈ `h2h | totals | dc | dnb | btts | spreads | score`.
+
+| market | pick | line | vince se | nulla (rimborso) se |
+|---|---|---|---|---|
+| `h2h` | `home` `draw` `away` | null | come oggi | |
+| `totals` | `over` `under` | linea | come oggi | gol totali = linea |
+| `dc` | `1x` `12` `x2` | null | esce uno dei due segni | |
+| `dnb` | `home` `away` | null | vince la squadra | pareggio |
+| `btts` | `yes` `no` | null | segnano entrambe / non entrambe | |
+| `spreads` | `home` `away` | handicap della casa | (gol casa + line) − gol ospite > 0 per `home`, < 0 per `away` | = 0 |
+| `score` | `'2-1'` | null | risultato esatto | |
+
+Resta **una giocata per giocatore per partita** (id `giocatore__partita`): con più mercati si sceglie su quale puntare.
+Le 69 giocate già salvate (`h2h`, `totals` con `line: 2.5`) devono dare gli stessi esiti di prima.
+
+Quote calcolate da `h2h` (round2, offerte solo se > 1), sempre disponibili se c'è l'1X2:
+`dc.1x = 1/(1/home + 1/draw)`, `dc.12 = 1/(1/home + 1/away)`, `dc.x2 = 1/(1/draw + 1/away)`,
+`dnb.home = home·(1 − 1/draw)`, `dnb.away = away·(1 − 1/draw)`.
+
+### logic.js
+
+```js
+extractExtraOdds(apiEvent, cfg) -> { btts, totals, spreads, score }
+  // risposta di /events/{id}/odds. Per ogni esito: bookmaker preferito altrimenti media, come extractOdds.
+  // btts: coppia Yes/No dello stesso bookmaker. totals/spreads: coppia completa dello stesso bookmaker sulla
+  // stessa linea; solo linee .0 e .5; totals esclude cfg.totalsLine; spreads solo |line| >= 1.
+  // Filtro di qualità (revisione dell'11 dicembre, sui dati veri le medie di 1 solo bookmaker erano incoerenti:
+  // Over 5 a 10,18 contro Over 5.5 a 8,22): per btts, ogni linea e ogni risultato esatto servono ALMENO 2
+  // bookmaker completi, a meno che la quota venga da un bookmaker preferito; e una linea si tiene solo se
+  // entrambe le quote sono >= 1,05 (sotto, la vincita è quasi zero). extractOdds (1X2 e U/O 2.5) non cambia.
+  // Coerenza fra linee: salendo di linea Over deve salire e Under scendere (handicap: ospite sale, casa scende);
+  // la linea che contraddice l'ultima tenuta si scarta (Parma–Fiorentina vera: Over 5 a 9,53, Over 5.5 a 8,86).
+  // score: nomi dell'API "Como:1|Bologna:2" -> '1-2' (casa-ospite) usando home_team/away_team; media per risultato.
+getOdds(match, market, pick, line?) -> quota | null      // totals senza line = linea principale, come oggi
+moreMarkets(match) -> [{ market, title, options: [{ market, pick, line, odds }] }]
+  // gruppi oltre le cinque caselle principali, in quest'ordine, solo se hanno opzioni:
+  // dc «Doppia chance», dnb «Pareggio rimborsato», btts «Gol / No gol», totals «Under/Over, altre linee»,
+  // spreads «Handicap», score «Risultato esatto» (ordinato: vittorie casa, pareggi, vittorie ospite; poi per gol)
+validateBet(input, …)   // input.line facoltativo; scelta e linea devono esistere nella partita (getOdds != null)
+buildBet(input, …)      // line: input.line ?? linea principale per totals; obbligatoria per spreads; null per gli altri
+settleBet(bet, match)   // tabella sopra
+pickLabel(sel, match), pickLongLabel(sel, match)   // sel = { market, pick, line }: una giocata o un'opzione
+```
+
+Etichette (corta → lunga): `1X` → «Doppia chance 1X (Como o pareggio)»; `1 rimb.` → «Como, pareggio rimborsato»;
+`Gol` / `No gol` → «Gol: segnano entrambe» / «No gol: almeno una non segna»; `Over 3.5` → «Over 3.5 gol»;
+`Como −1` / `Bologna +1` → «Handicap Como −1» (segno meno vero, + esplicito; l'ospite mostra −line);
+`2-1` → «Risultato esatto Como 2–1 Bologna». Quelle di h2h e totals restano come oggi.
+
+### sync.js e script
+
+- `mergeOdds` deve **conservare `odds.extra`** quando aggiorna 1X2 e Under/Over (oggi lo perderebbe).
+- `mergeExtra(matches, matchId, apiEvent, now, cfg) -> { matches, changed }`: scrive `odds.extra` con `fetchedAt`.
+- `whatToFetch(file, now, cfg)` restituisce anche `extras: [matchId]`: partite `scheduled` non iniziate, a meno di
+  `cfg.extraHoursBefore` ore dal calcio d'inizio, con `odds.extra` assente, oppure vuoto (nessun mercato) e
+  `fetchedAt` più vecchio di 12 ore. Lista vuota se `cfg.extraMarkets` è vuoto o se `file.creditsRemaining`
+  è un numero minore di `cfg.extraReserve`. Al massimo 10 per giro, le più vicine al calcio d'inizio prima.
+- Script: dopo quote e risultati, per ogni partita in `extras` chiama
+  `GET …/sports/{sport}/events/{id}/odds?apiKey=&regions=&markets={extraMarkets}&oddsFormat=decimal&dateFormat=iso`.
+  Errore di rete o 5xx: quella partita si riprova al giro dopo. 401/429: basta mercati aggiuntivi per questo giro.
+  404/422 (evento sparito): `extra` vuoto con `fetchedAt`. Aggiorna `creditsRemaining` a ogni risposta dell'API.
+  Una sola scrittura del file a fine giro, come oggi. Commit: «Aggiornamento: quote, risultati e altri mercati»
+  (solo le parti fatte).
+- `config.js`: `extraMarkets: ['btts', 'alternate_totals', 'alternate_spreads']` (vedi budget; `correct_score` è ammesso),
+  `extraHoursBefore: 48`, `extraReserve: 100`, con commento per non tecnici (crediti).
+
+### Interfaccia
+
+- Le cinque caselle restano. Sotto, per le partite da giocare, un pulsante «Altre scommesse (N)» apre un pannello
+  (uno alla volta) con i gruppi di `moreMarkets`: caselle per dc, dnb, btts; righe «linea | Under | Over» per le
+  altre linee; righe «casa (handicap) | ospite (handicap)» per l'handicap; griglia per il risultato esatto.
+  Toccando una casella si apre la stessa schedina di oggi (scelta lunga, quota, puntata, vincita).
+- Se la propria giocata è su un mercato del pannello, la casella è segnata e il riquadro «La tua giocata» usa
+  l'etichetta lunga. Elenchi delle giocate altrui e storico usano `pickLabel`.
+- Senza `odds.extra`: nel pannello ci sono doppia chance e pareggio rimborsato, più la nota
+  «Altre quote arrivano a meno di 48 ore dalla partita».
+- Stato: `state.more` = id della partita col pannello aperto (o null); `state.slip` = `{ matchId, market, pick, line }`.
+  `line` è un NUMERO (da `data-line` con `Number`) e va passata a `validateBet`/`buildBet`; il tocca-e-richiudi e la
+  casella «selezionata» confrontano mercato, scelta e linea.
+- Storico: etichetta corta in grassetto («**1** a 1,62, 5 unità») anche per le giocate vecchie.
+- Sotto «Under/Over, altre linee» una riga spiega il rimborso sulle linee intere.
+- Regole: un paragrafo sui nuovi mercati e sui rimborsi (pareggio rimborsato, handicap e Under/Over a linea intera),
+  e una riga che dice che le quote delle altre scommesse si scaricano una volta sola, circa due giorni prima.
+- Dati di esempio (`demo.js`): le partite in arrivo hanno `odds.extra`, e qualche giocata sui mercati nuovi.
 
 ## Da eliminare
 

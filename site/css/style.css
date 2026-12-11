@@ -140,7 +140,7 @@ main:focus { outline: none; }
 }
 @media (hover: hover) {
   .btn-primary:hover { filter: brightness(1.08); }
-  .btn-ghost:hover, .btn-small:hover, a.round-step:hover,
+  .btn-ghost:hover, .btn-small:hover, a.round-step:hover, .more-toggle:hover,
   .odd:not(:disabled):not([aria-pressed="true"]):not(.is-mine):hover { background: var(--paper-2); }
 }
 
@@ -366,6 +366,57 @@ main:focus { outline: none; }
 .odd:disabled { border-style: dashed; border-color: var(--hair); color: var(--muted); cursor: not-allowed; }
 .odd:disabled .odd-label { color: var(--muted); }
 
+/* «Altre scommesse»: una riga in più della stessa schedina; il pannello usa le stesse caselle,
+   con scritta e quota sulla stessa riga perché le righe sono tante. */
+.more-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 6px;
+  padding: 0 12px;
+  border: 1.5px dashed var(--green);
+  border-radius: 2px;
+  background: transparent;
+  font: 700 16px/1.1 var(--font-cond);
+  text-align: left;
+}
+.more-toggle[aria-expanded="true"] { border-style: solid; }
+.more-k { flex: 1 1 auto; }
+.more-n { color: var(--muted); font: 400 14px var(--font-mono); }
+.more-mine {
+  min-width: 0;
+  padding: 3px 7px 2px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--green);
+  color: var(--on-green);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.more-sign { flex: none; width: 1ch; color: var(--green); font: 700 22px/1 var(--font-mono); }
+.more { padding: 2px 0 4px; }
+.more-group { padding-top: 12px; }
+.more-title { margin: 0 0 6px; color: var(--green); font: 700 16px/1.2 var(--font-cond); }
+.more-help { margin: -2px 0 8px; color: var(--muted); font-size: 13px; line-height: 1.4; }
+.more > .more-help { margin: 12px 0 0; }
+.more-row { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 4px; }
+.more-row + .more-row { margin-top: 4px; }
+.more-lines { grid-template-columns: 3.2em; }
+.more-line { align-self: center; font: 700 16px/1 var(--font-mono); }
+.more-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); gap: 4px; }
+.more-row .odd { flex-direction: row; justify-content: space-between; gap: 8px; min-height: 46px; padding: 4px 10px; }
+.more-row .odd-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.more-grid .odd { min-height: 50px; }
+.more-grid .odd-price { font-size: 15px; }
+/* Schermo largo: due colonne, Under/Over a destra e il resto a sinistra; risultato esatto e nota sotto */
+@media (min-width: 600px) {
+  .more { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; column-gap: 24px; }
+  .more-totals { grid-column: 2; grid-row: 1 / span 4; }
+  .more-score, .more > .more-help { grid-column: 1 / -1; }
+}
+
 /* La propria giocata e quelle degli altri */
 .mybet {
   display: flex;
@@ -404,7 +455,7 @@ main:focus { outline: none; }
 .crowd th { padding: 0 4px 4px; border-bottom: 1px solid var(--hair); font: 600 13px/1.2 var(--font-cond); }
 .crowd th.num, .standings th.num { text-align: right; }
 /* larghezze: scelta, quota, unità, esito; il nome prende il resto */
-.crowd th:nth-child(2) { width: 5.6em; }
+.crowd th:nth-child(2) { width: 6.6em; }
 .crowd th:nth-child(3) { width: 3.6em; }
 .crowd th:nth-child(4) { width: 3.4em; }
 .crowd th:nth-child(5) { width: 4.9em; }
@@ -416,7 +467,8 @@ main:focus { outline: none; }
   white-space: nowrap;
 }
 .crowd-name a { text-decoration: none; }
-.crowd-pick { font: 700 15px/1.2 var(--font-cond); }
+/* «Inter Milan −1.5» va a capo invece di finire con i puntini */
+.crowd td.crowd-pick { font: 700 15px/1.2 var(--font-cond); white-space: normal; }
 .crowd tr.is-me td { background: var(--paper-2); font-weight: 700; }
 
 /* ------------------------------------------------------------- schedina */
@@ -584,6 +636,7 @@ td.col-vpn, td.col-yield { font-size: 15px; }
 .hist-match { margin: 6px 0 0; font: 700 19px/1.2 var(--font-cond); overflow-wrap: anywhere; }
 .hist-score { margin-left: 8px; font-size: 16px; white-space: nowrap; }
 .hist-bet { margin: 2px 0 0; color: var(--muted); font-size: 15px; }
+.hist-pick { color: var(--ink); font: 700 16px/1.2 var(--font-cond); }
 .others { margin: 28px 0 8px; }
 .others-title { margin: 0 0 8px; color: var(--muted); font: 700 16px/1.2 var(--font-cond); }
 .others ul { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
