@@ -104,6 +104,7 @@
     {"id":"marcello__2b8890e5bd604e0c0a81a306d2e26db5","playerId":"marcello","playerName":"Marcello","matchId":"2b8890e5bd604e0c0a81a306d2e26db5","market":"spreads","pick":"away","line":-2,"stake":3,"odds":1.24,"placedAt":"2026-12-11T16:25:37.975Z","updatedAt":"2026-12-11T16:25:53.995Z"},
     {"id":"marcello__f6f4ca507cfce97686f1805091e6e4d2","playerId":"marcello","playerName":"Marcello","matchId":"f6f4ca507cfce97686f1805091e6e4d2","market":"h2h","pick":"draw","line":null,"stake":1,"odds":4.14,"placedAt":"2026-12-11T16:26:05.337Z","updatedAt":"2026-12-11T16:26:05.337Z"},
     {"id":"sugo-sandro__e7d99229906cb5415e41b96f3e1319bc","playerId":"sugo-sandro","playerName":"Sugo sandro","matchId":"e7d99229906cb5415e41b96f3e1319bc","market":"btts","pick":"yes","line":null,"stake":10,"odds":1.78,"placedAt":"2026-12-12T13:02:34.305Z","updatedAt":"2026-12-12T13:02:34.305Z"},
-    {"id":"sugo-sandro__56d607f7a2c1f59158ac8ebddcad0d49","playerId":"sugo-sandro","playerName":"Sugo sandro","matchId":"56d607f7a2c1f59158ac8ebddcad0d49","market":"dc","pick":"1x","line":null,"stake":10,"odds":1.48,"placedAt":"2026-12-12T13:02:50.313Z","updatedAt":"2026-12-12T13:02:50.313Z"}
+    {"id":"sugo-sandro__56d607f7a2c1f59158ac8ebddcad0d49","playerId":"sugo-sandro","playerName":"Sugo sandro","matchId":"56d607f7a2c1f59158ac8ebddcad0d49","market":"dc","pick":"1x","line":null,"stake":10,"odds":1.48,"placedAt":"2026-12-12T13:02:50.313Z","updatedAt":"2026-12-12T13:02:50.313Z"},
+    {"id":"sugo-sandro__2b8890e5bd604e0c0a81a306d2e26db5","playerId":"sugo-sandro","playerName":"Sugo sandro","matchId":"2b8890e5bd604e0c0a81a306d2e26db5","market":"totals","pick":"under","line":2.5,"stake":10,"odds":2.04,"placedAt":"2026-12-12T13:03:07.587Z","updatedAt":"2026-12-12T13:03:07.587Z"}
   ]
 }
