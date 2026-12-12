@@ -42,12 +42,15 @@ test('buildDemo: altri mercati su tutte le partite in arrivo, risultato esatto s
   const { matches, league } = await buildDemo(NOW);
   const next = matches.matches.slice(10);
   for (const m of next) {
-    assert.deepEqual(moreMarkets(m).map((g) => g.market).slice(0, 5), ['dc', 'dnb', 'btts', 'totals', 'spreads'], m.id);
+    assert.deepEqual(moreMarkets(m).map((g) => g.market).slice(0, 7), ['dc', 'dnb', 'btts', 'mgh', 'mga', 'totals', 'spreads'], m.id);
   }
   assert.deepEqual(next.filter((m) => Object.keys(m.odds.extra.score).length).map((m) => m.id), ['demo-19']);
-  assert.deepEqual([...new Set(league.bets.map((b) => b.market))].sort(), ['btts', 'dc', 'dnb', 'h2h', 'score', 'spreads', 'totals']);
-  // fra le concluse: un pareggio rimborsato e un Over su linea intera finiti nulli
+  assert.deepEqual([...new Set(league.bets.map((b) => b.market))].sort(),
+    ['btts', 'dc', 'dnb', 'h2h', 'mga', 'mgh', 'score', 'spreads', 'totals']);
+  // fra le concluse: un pareggio rimborsato e un Over su linea intera finiti nulli; un multigol già chiuso
   const byId = new Map(matches.matches.map((m) => [m.id, m]));
+  const mg = league.bets.filter((b) => b.market.startsWith('mg')).map((b) => [b.market, b.pick, b.line, settleBet(b, byId.get(b.matchId)).outcome]);
+  assert.deepEqual(mg, [['mgh', '1-2', null, 'pending'], ['mga', '2-3', null, 'won']]);
   const voids = league.bets.filter((b) => settleBet(b, byId.get(b.matchId)).outcome === 'void').map((b) => [b.market, b.line]);
   assert.deepEqual(voids, [['dnb', null], ['totals', 2]]);
 });

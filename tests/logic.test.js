@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import {
   slugify, round2, normalizeEvent, extractOdds, extractExtraOdds, normalizeScore, matchPhase, getOdds, canBet,
   moreMarkets, validateBet, buildBet, settleBet, potentialProfit, groupRounds, currentRound, computeStandings,
-  playerHistory, staleMatches, formatKickoff, formatDay, formatUnits, formatOdds, pickLabel, pickLongLabel,
+  playerHistory, staleMatches, formatKickoff, formatDay, formatUnits, formatOdds, pickLabel, pickLongLabel, multigol,
 } from '../site/js/core/logic.js';
 
 // Risposta vera di /events/{id}/odds per Como–Bologna (11 dicembre 2026), ridotta ai mercati che servono.
@@ -498,9 +498,10 @@ describe('getOdds e moreMarkets', () => {
     const groups = moreMarkets(withExtra({ home: 'Como', away: 'Bologna' }));
     assert.deepEqual(groups.map((g) => [g.market, g.title, g.options.length]), [
       ['dc', 'Doppia chance', 3], ['dnb', 'Pareggio rimborsato', 2], ['btts', 'Gol / No gol', 2],
+      ['mgh', 'Multigol Como', 9], ['mga', 'Multigol Bologna', 7],
       ['totals', 'Under/Over, altre linee', 14], ['spreads', 'Handicap', 10], ['score', 'Risultato esatto', 28],
     ]);
-    const [dc, , btts, totals, spreads] = groups;
+    const [dc, , btts, , , totals, spreads] = groups;
     assert.deepEqual(dc.options, [
       { market: 'dc', pick: '1x', line: null, odds: 1.3 }, { market: 'dc', pick: '12', line: null, odds: 1.27 },
       { market: 'dc', pick: 'x2', line: null, odds: 1.65 },
@@ -517,12 +518,12 @@ describe('getOdds e moreMarkets', () => {
     assert.deepEqual(score.options.map((o) => o.pick), ['1-0', '2-0', '2-1', '3-0', '0-0', '1-1', '0-1', '0-2', '1-2']);
   });
 
-  test('senza odds.extra: solo doppia chance e pareggio rimborsato; senza 1X2 niente', () => {
-    assert.deepEqual(moreMarkets(mk()).map((g) => g.market), ['dc', 'dnb']);
+  test('senza odds.extra: solo doppia chance, pareggio rimborsato e multigol (stimati da /odds); senza 1X2 niente', () => {
+    assert.deepEqual(moreMarkets(mk()).map((g) => g.market), ['dc', 'dnb', 'mgh', 'mga']);
     assert.deepEqual(moreMarkets(mk({ odds: { h2h: null, totals: null } })), []);
     // extra vuoto (l'API non aveva quote): come senza
     const empty = { fetchedAt: '2026-12-04T10:00:00Z', btts: null, totals: [], spreads: [], score: {} };
-    assert.deepEqual(moreMarkets(mk({ odds: { ...mk().odds, extra: empty } })).map((g) => g.market), ['dc', 'dnb']);
+    assert.deepEqual(moreMarkets(mk({ odds: { ...mk().odds, extra: empty } })).map((g) => g.market), ['dc', 'dnb', 'mgh', 'mga']);
   });
 
   test('handicap: stessa convenzione in estrazione, quote, etichette e chiusura', () => {
@@ -534,6 +535,102 @@ describe('getOdds e moreMarkets', () => {
     assert.deepEqual([bet.line, bet.odds, pickLongLabel(bet, m)], [-1, 1.85, 'Handicap Bologna +1']);
     const fin = (home, away) => ({ ...m, status: 'finished', score: { home, away } });
     assert.deepEqual([fin(1, 1), fin(2, 1), fin(3, 1)].map((f) => settleBet(bet, f).outcome), ['won', 'void', 'lost']);
+  });
+});
+
+describe('multigol (quote stimate da 1X2 e Under/Over)', () => {
+  const BANDS = ['1-2', '1-3', '1-4', '1-5', '2-3', '2-4', '2-5', '3-4', '3-5', '4-5'];
+  const pois = (l, k) => Array.from({ length: k }, (_, i) => l / (i + 1)).reduce((p, x) => p * x, Math.exp(-l));
+  const inBand = (l, lo, hi) => Array.from({ length: hi - lo + 1 }, (_, i) => pois(l, lo + i)).reduce((s, p) => s + p, 0);
+  /** Quote esatte di Poisson (gol 0..10) con un margine, come le darebbe un bookmaker coerente. */
+  const poissonOdds = (lh, la, margin) => {
+    const p = { home: 0, draw: 0, away: 0 };
+    for (let i = 0; i <= 10; i++) for (let j = 0; j <= 10; j++) p[i > j ? 'home' : i === j ? 'draw' : 'away'] += pois(lh, i) * pois(la, j);
+    const under = inBand(lh + la, 0, 2);
+    const m = 1 + margin;
+    return {
+      odds: { h2h: { home: 1 / (p.home * m), draw: 1 / (p.draw * m), away: 1 / (p.away * m) }, totals: { line: 2.5, over: 1 / ((1 - under) * m), under: 1 / (under * m) } },
+      S: (p.home + p.draw + p.away) * m,
+    };
+  };
+  const COMO_BOLOGNA = mk({ home: 'Como', away: 'Bologna',
+    odds: { h2h: { home: 1.57, draw: 4.01, away: 5.73 }, totals: { line: 2.5, over: 1.76, under: 2.04 } } });
+
+  test('ritrova i gol attesi da quote di Poisson con margine del 6%; quote delle fasce = 1/(p·S)', () => {
+    const { odds, S } = poissonOdds(1.9, 0.9, 0.06);
+    const [lh, la] = multigol(odds).means;
+    assert.ok(Math.abs(lh - 1.9) < 0.02 && Math.abs(la - 0.9) < 0.02, `${lh} ${la}`);
+    const m = mk({ odds });
+    for (const [market, l] of [['mgh', 1.9], ['mga', 0.9]]) {
+      for (const b of BANDS) {
+        const [lo, hi] = b.split('-').map(Number);
+        const q = round2(1 / (inBand(l, lo, hi) * S));
+        assert.equal(getOdds(m, market, b), q >= 1.05 && q <= 6 ? q : null, `${market} ${b}`);
+      }
+    }
+  });
+
+  test('Como–Bologna vera (1,57 / 4,01 / 5,73; Over 1,76, Under 2,04): quote fissate col riferimento Python', () => {
+    const [lh, la] = multigol(COMO_BOLOGNA.odds).means;
+    assert.deepEqual([lh, la].map((x) => Math.round(x * 1000) / 1000), [1.916, 0.911]); // Python: 1,9158 e 0,9107
+    const q = (market, pick) => getOdds(COMO_BOLOGNA, market, pick);
+    // Python: 1,707 1,3006 2,1292 | 1,7682 4,3353
+    assert.deepEqual([q('mgh', '1-2'), q('mgh', '1-3'), q('mgh', '2-3'), q('mga', '1-2'), q('mga', '2-3')], [1.71, 1.3, 2.13, 1.77, 4.34]);
+  });
+
+  test('tetto 6 e minimo 1,05: la fascia non c\'è, non compare nel pannello, non si gioca', () => {
+    // sopra 6: Como 4-5 gol
+    const high = COMO_BOLOGNA;
+    assert.ok(1 / (inBand(multigol(high.odds).means[0], 4, 5) * (1 / 1.57 + 1 / 4.01 + 1 / 5.73)) > 6);
+    // sotto 1,05: 1-5 gol con 2,6 gol attesi e un margine alto (12%)
+    const { odds, S } = poissonOdds(2.6, 0.8, 0.12);
+    const low = mk({ odds });
+    assert.ok(1 / (inBand(2.6, 1, 5) * S) < 1.05);
+    for (const [m, pick] of [[high, '4-5'], [low, '1-5']]) {
+      assert.equal(getOdds(m, 'mgh', pick), null);
+      assert.ok(!moreMarkets(m).find((g) => g.market === 'mgh').options.some((o) => o.pick === pick));
+      const res = validateBet({ playerName: 'Anna', market: 'mgh', pick, stake: 2 }, m, T0 - HOUR, CFG);
+      assert.deepEqual(res, { ok: false, error: 'Quota non disponibile per questa scelta: riprova più tardi.' });
+    }
+    assert.equal(getOdds(low, 'mgh', '1-4') > 1.05, true); // le altre restano
+  });
+
+  test('senza Under/Over o senza 1X2: nessun multigol, nessun errore', () => {
+    for (const odds of [{ h2h: mk().odds.h2h, totals: null }, { h2h: null, totals: mk().odds.totals }]) {
+      const m = mk({ odds });
+      assert.ok(!moreMarkets(m).some((g) => g.market.startsWith('mg')));
+      assert.deepEqual([getOdds(m, 'mgh', '1-3'), getOdds(m, 'mga', '1-3')], [null, null]);
+    }
+  });
+
+  test('chiusura: estremi compresi, fuori fascia persa, casa e ospite non scambiati, annullata nulla', () => {
+    const out = (market, pick, [home, away]) => settleBet(bt({ market, pick, stake: 2, odds: 1.5 }), mk({ status: 'finished', score: { home, away } })).outcome;
+    assert.deepEqual([[0, 3], [1, 3], [2, 0], [3, 3], [4, 0]].map((s) => out('mgh', '1-3', s)), ['lost', 'won', 'won', 'won', 'lost']);
+    assert.deepEqual([[3, 0], [3, 1], [0, 2], [3, 3], [0, 4]].map((s) => out('mga', '1-3', s)), ['lost', 'won', 'won', 'won', 'lost']);
+    assert.deepEqual([[4, 5], [5, 4], [6, 0]].map((s) => out('mgh', '4-5', s)), ['won', 'won', 'lost']);
+    assert.deepEqual(settleBet(bt({ market: 'mga', pick: '2-3', stake: 4, odds: 4.34 }), mk({ status: 'finished', score: { home: 0, away: 2 } })),
+      { outcome: 'won', profit: 13.36 });
+    assert.deepEqual(settleBet(bt({ market: 'mgh', pick: '1-3' }), mk({ status: 'void' })), { outcome: 'void', profit: 0 });
+  });
+
+  test('validateBet e buildBet: fasce inesistenti rifiutate; la giocata ha line null e la quota del modello', () => {
+    const input = (pick) => ({ playerName: 'Anna', market: 'mga', pick, stake: 3 });
+    for (const pick of ['0-1', '2-1', '1-6', '1-1']) {
+      assert.deepEqual(validateBet(input(pick), COMO_BOLOGNA, T0 - HOUR, CFG), { ok: false, error: 'Scelta non valida per questo tipo di scommessa.' }, pick);
+    }
+    assert.deepEqual(validateBet(input('1-2'), COMO_BOLOGNA, T0 - HOUR, CFG), { ok: true });
+    const bet = buildBet({ ...input('1-2'), line: null }, COMO_BOLOGNA, T0 - HOUR);
+    assert.deepEqual([bet.market, bet.pick, bet.line, bet.odds, bet.stake], ['mga', '1-2', null, 1.77, 3]);
+    assert.equal(buildBet(input('2-3'), COMO_BOLOGNA, T0 - HOUR).line, null); // anche senza line nell'input
+  });
+
+  test('etichette corte e lunghe', () => {
+    const m = mk({ home: 'Como', away: 'Atalanta BC' });
+    const both = (market, pick) => [pickLabel({ market, pick, line: null }, m), pickLongLabel({ market, pick, line: null }, m)];
+    assert.deepEqual(both('mgh', '1-3'), ['MG Como 1-3', 'Multigol Como: da 1 a 3 gol']);
+    assert.deepEqual(both('mga', '4-5'), ['MG Atalanta BC 4-5', 'Multigol Atalanta BC: da 4 a 5 gol']);
+    assert.equal(pickLongLabel({ market: 'mga', pick: '2-3', line: null }, {}), 'Multigol squadra ospite: da 2 a 3 gol');
+    assert.deepEqual(moreMarkets(m).filter((g) => g.market.startsWith('mg')).map((g) => g.title), ['Multigol Como', 'Multigol Atalanta BC']);
   });
 });
 

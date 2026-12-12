@@ -161,10 +161,59 @@ const withLong = (short, long) => [short, long(short)];
 // Doppia chance e pareggio rimborsato si calcolano dall'1X2: quota offerta solo se > 1
 const offer = (q) => (round2(q) > 1 ? round2(q) : null);
 
+// Multigol: nessun bookmaker lo dà, le quote si stimano dall'1X2 e dall'Under/Over principale con due
+// Poisson indipendenti. Sulle code il modello regala (Over 5.5 +70…+87% sulle quote vere): fuori da 1,05–6 non si quota.
+const BANDS = ['1-2', '1-3', '1-4', '1-5', '2-3', '2-4', '2-5', '3-4', '3-5', '4-5'];
+const band = (pick) => pick.split('-').map(Number);
+const pmf = (mean) => { // probabilità di 0, 1, … 10 gol
+  const p = [Math.exp(-mean)];
+  for (let k = 1; k <= 10; k++) p.push((p[k - 1] * mean) / k);
+  return p;
+};
+const sum = (list) => list.reduce((s, x) => s + x, 0);
+// f crescente: 40 dimezzamenti di [lo, hi] verso f = 0
+const bisect = (f, lo, hi) => {
+  for (let i = 0; i < 40; i++) [lo, hi] = f((lo + hi) / 2) < 0 ? [(lo + hi) / 2, hi] : [lo, (lo + hi) / 2];
+  return (lo + hi) / 2;
+};
+
+/** Dalle quote di /odds -> { home: { fascia: quota | null }, away: …, means: [gol attesi casa, ospite] }; null senza 1X2 o Under/Over. */
+export function multigol({ h2h: q, totals: t }) {
+  if (!q || !t) return null;
+  const S = 1 / q.home + 1 / q.draw + 1 / q.away; // margine dell'1X2
+  const pOver = 1 / t.over / (1 / t.over + 1 / t.under);
+  const T = bisect((x) => 1 - sum(pmf(x).slice(0, Math.floor(t.line) + 1)) - pOver, 0.05, 10); // gol attesi
+  const s = bisect((x) => { // quota di T della casa: P(vince la casa) − P(vince l'ospite) come nell'1X2
+    const [h, a] = [pmf(T * x), pmf(T * (1 - x))];
+    return sum(h.flatMap((ph, i) => a.map((pa, j) => ph * pa * Math.sign(i - j)))) - (1 / q.home - 1 / q.away) / S;
+  }, 0.01, 0.99);
+  const quotes = (mean) => Object.fromEntries(BANDS.map((b) => {
+    const [lo, hi] = band(b);
+    const odds = round2(1 / (sum(pmf(mean).slice(lo, hi + 1)) * S));
+    return [b, odds >= 1.05 && odds <= 6 ? odds : null];
+  }));
+  return { home: quotes(T * s), away: quotes(T * (1 - s)), means: [T * s, T * (1 - s)] };
+}
+// Il ridisegno chiede ogni fascia più volte: un modello per oggetto match.odds (mai modificato, solo sostituito)
+const fitted = new WeakMap();
+const multigolMarket = (team) => ({
+  title: 'Multigol', team, picks: BANDS,
+  quotes: (o) => (fitted.has(o) ? fitted : fitted.set(o, multigol(o))).get(o)?.[team],
+  won: (p, h, a) => {
+    const [[lo, hi], goals] = [band(p), team === 'home' ? h : a];
+    return goals >= lo && goals <= hi;
+  },
+  label: (p, line, H, A) => {
+    const [[lo, hi], name] = [band(p), team === 'home' ? H : A];
+    return [`MG ${name} ${p}`, `Multigol ${name}: da ${lo} a ${hi} gol`];
+  },
+});
+
 /**
  * I mercati. picks: scelte ammesse (score: qualunque 'golCasa-golOspite' quotato).
  * quotes(odds, line) -> { scelta: quota }. won(pick, golCasa, golOspite, line) -> true vinta, false persa,
  * null nulla (rimborso). label(pick, line, casa, ospite) -> [etichetta corta, lunga].
+ * team (multigol): 'home' | 'away', il titolo del gruppo prende il nome di quella squadra.
  */
 const MARKETS = {
   h2h: {
@@ -194,6 +243,8 @@ const MARKETS = {
     won: (p, h, a) => p === (h > 0 && a > 0 ? 'yes' : 'no'),
     label: (p) => (p === 'yes' ? ['Gol', 'Gol: segnano entrambe'] : ['No gol', 'No gol: almeno una non segna']),
   },
+  mgh: multigolMarket('home'),
+  mga: multigolMarket('away'),
   totals: {
     title: 'Under/Over, altre linee', picks: ['under', 'over'],
     // senza linea, o con quella principale, valgono le quote di /odds
@@ -235,12 +286,12 @@ const scoreRank = (result) => {
 export function moreMarkets(match) {
   const x = match.odds.extra;
   const lines = { totals: x?.totals ?? [], spreads: x?.spreads ?? [] };
-  return ['dc', 'dnb', 'btts', 'totals', 'spreads', 'score'].map((market) => {
-    const { title, picks } = MARKETS[market];
+  return ['dc', 'dnb', 'btts', 'mgh', 'mga', 'totals', 'spreads', 'score'].map((market) => {
+    const { title, picks, team } = MARKETS[market];
     const options = (lines[market]?.map((t) => t.line) ?? [null]).flatMap((line) =>
       (picks ?? Object.keys(x?.score ?? {}).sort((a, b) => scoreRank(a) - scoreRank(b)))
         .map((pick) => ({ market, pick, line, odds: getOdds(match, market, pick, line) })));
-    return { market, title, options: options.filter((o) => o.odds !== null) };
+    return { market, title: team ? `${title} ${match[team]}` : title, options: options.filter((o) => o.odds !== null) };
   }).filter((group) => group.options.length > 0);
 }
 
@@ -365,7 +416,7 @@ function labels({ market, pick, line }, match) {
     match.home || 'squadra di casa', match.away || 'squadra ospite');
 }
 
-/** "1", "X", "Over 2.5", "1X", "1 rimb.", "Gol", "Como −1", "2-1". */
+/** "1", "X", "Over 2.5", "1X", "1 rimb.", "Gol", "MG Como 1-3", "Como −1", "2-1". */
 export function pickLabel(sel, match) {
   return labels(sel, match)[0];
 }

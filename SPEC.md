@@ -438,6 +438,50 @@ Etichette (corta → lunga): `1X` → «Doppia chance 1X (Como o pareggio)»; `1
   e una riga che dice che le quote delle altre scommesse si scaricano una volta sola, circa due giorni prima.
 - Dati di esempio (`demo.js`): le partite in arrivo hanno `odds.extra`, e qualche giocata sui mercati nuovi.
 
+## Multigol casa e ospite (aggiunta del 12 dicembre 2026)
+
+Richiesta dell'utente: multigol casa e multigol ospite, con tutte le fasce tipiche. Nessuna API gratuita li dà
+(The Odds API ha i gol per squadra da un solo bookmaker, due linee a squadra), quindi le quote si **stimano** da
+1X2 e Under/Over principale già scaricati: **0 crediti**, il budget non cambia.
+
+### Modello (puro, deterministico, in `logic.js`)
+
+```
+S      = 1/home + 1/draw + 1/away                      // margine dell'1X2
+p1, p2 = (1/home)/S, (1/away)/S                        // probabilità senza margine
+pOver  = (1/over) / (1/over + 1/under)                 // sulla linea principale (.5)
+T      : bisezione, P(Poisson(T) > linea) = pOver                          // gol attesi totali
+s      : bisezione, P(casa vince) − P(ospite vince) = p1 − p2              // quota di T della casa
+         con gol indipendenti Poisson(T·s) e Poisson(T·(1−s)), risultati 0..10
+p(fascia lo-hi) = Σ Poisson(λ squadra, k), k = lo..hi
+quota  = round2( 1 / (p · S) ), offerta solo se 1,05 ≤ quota ≤ 6
+```
+
+40 passi per bisezione (T in [0,05; 10], s in [0,01; 0,99]). Riferimento in Python, già provato:
+`scratchpad\c1\model.py` (funzione `fit`).
+
+Perché il tetto a 6: verifica sulle 7 partite vere del 12 dicembre, confrontando il modello con le quote vere di
+Gol/No gol e delle altre linee Under/Over. Vicino al centro il modello è buono (Gol +1…+4%, Over 1.5 −1…−2%,
+Over 3.5 +1…+8%; gol per squadra di Pinnacle su Como–Bologna ±4%); sulle code regala (Over 4.5 +13…+26%,
+Over 5.5 +70…+87%). Le fasce improbabili quindi non si quotano.
+
+### Dati e regole
+
+- `market`: `mgh` (multigol casa), `mga` (multigol ospite). `pick` ∈ `1-2 1-3 1-4 1-5 2-3 2-4 2-5 3-4 3-5 4-5`.
+  `line: null`. Vince se i gol di quella squadra sono dentro la fascia, estremi compresi; nessun rimborso.
+- Servono sia `odds.h2h` sia `odds.totals`; senza uno dei due il mercato non c'è.
+- Le quote seguono l'1X2 e l'Under/Over (ogni 6 ore); nella giocata resta la quota del momento, come sempre.
+- Etichette: corta «MG Como 1-3», lunga «Multigol Como: da 1 a 3 gol».
+- `moreMarkets`: due gruppi dopo «Gol / No gol», titoli «Multigol {casa}» e «Multigol {ospite}», fasce nell'ordine sopra.
+- Interfaccia: griglia compatta di caselle (fascia sopra, quota sotto, come il risultato esatto); sotto il primo
+  titolo: «Vinci se la squadra segna un numero di gol dentro la fascia (1-3: uno, due o tre gol). Quote stimate
+  dall'1X2 e dall'Under/Over.». Una riga nelle Regole.
+- Il calcolo non deve rallentare il ridisegno (ogni 30 secondi e a ogni tocco): se serve, memoria per oggetto `match.odds`.
+  Misurato: 16,6 ms per ridisegno senza memoria, 0,04 ms con la WeakMap (adottata).
+- Senza `odds.extra` il pannello mostra quindi doppia chance, pareggio rimborsato e i due multigol, più la nota delle 48 ore.
+- A 600 px e oltre il pannello è su due colonne di giornale (`columns: 2`), nell'ordine dei gruppi.
+- `multigol(odds)` è esportata e restituisce anche i gol attesi (`means`): serve ai test sul modello.
+
 ## Da eliminare
 
 `apps-script/`, `tests/appsscript.test.js`, `site/js/core/oddsapi.js`, `tests/oddsapi.test.js`,

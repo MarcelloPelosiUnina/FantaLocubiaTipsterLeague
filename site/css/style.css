@@ -410,11 +410,14 @@ main:focus { outline: none; }
 .more-row .odd-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .more-grid .odd { min-height: 50px; }
 .more-grid .odd-price { font-size: 15px; }
-/* Schermo largo: due colonne, Under/Over a destra e il resto a sinistra; risultato esatto e nota sotto */
+/* Multigol: al massimo 10 fasce, due righe da 5 */
+.more-mgh .more-grid, .more-mga .more-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+/* Schermo largo: i gruppi in due colonne di giornale, nell'ordine del pannello (caselle a sinistra,
+   linee Under/Over e handicap a destra, senza buchi); risultato esatto e nota sotto, larghi */
 @media (min-width: 600px) {
-  .more { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; column-gap: 24px; }
-  .more-totals { grid-column: 2; grid-row: 1 / span 4; }
-  .more-score, .more > .more-help { grid-column: 1 / -1; }
+  .more { columns: 2; column-gap: 24px; }
+  .more-group { break-inside: avoid; }
+  .more-score, .more > .more-help { column-span: all; }
 }
 
 /* La propria giocata e quelle degli altri */

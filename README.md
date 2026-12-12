@@ -2,7 +2,7 @@
 
 Gioco di pronostici sulla Serie A fra amici, con unità finte (niente soldi veri).
 
-- Su ogni partita ognuno fa una giocata, puntando da 1 a 10 unità alla quota del momento: 1, X, 2, Under/Over 2.5, oppure una delle «Altre scommesse» (doppia chance, pareggio rimborsato, Gol / No gol, Under/Over su altre linee, handicap). Vince chi ha il profitto più alto.
+- Su ogni partita ognuno fa una giocata, puntando da 1 a 10 unità alla quota del momento: 1, X, 2, Under/Over 2.5, oppure una delle «Altre scommesse» (doppia chance, pareggio rimborsato, Gol / No gol, multigol casa e ospite, Under/Over su altre linee, handicap). Vince chi ha il profitto più alto.
 - Il sito è una pagina pubblicata da GitHub Pages; i dati stanno nello stesso repository, in due file: `data/matches.json` (partite, quote, risultati) e `data/league.json` (giocatori e giocate).
 - Quote e risultati li scarica da The Odds API un'automazione di GitHub (una "Action") ogni mezz'ora, quando serve.
 - Le giocate le salvano i telefoni degli amici direttamente nel repository, grazie a un **link d'invito** che contiene una chiave (il "token").
@@ -64,8 +64,9 @@ Chi apre il sito senza link d'invito lo vede lo stesso, in sola lettura.
   - risultati dopo le partite: circa 100 crediti;
   - altre scommesse (Gol / No gol, altre linee, handicap): 3 crediti a partita, scaricate una volta sola a meno di 48 ore dal calcio d'inizio: circa 150 crediti.
 
-  Doppia chance e pareggio rimborsato sono calcolate dall'1X2 e non costano nulla. Per spendere meno, togli una voce da `extraMarkets` in `site/config.js` (ognuna vale 40–50 crediti al mese). Se restano meno di 100 crediti le altre scommesse non si scaricano più fino al mese dopo, così quote e risultati continuano; se i crediti finiscono del tutto, quote e risultati si fermano (i risultati si possono sempre inserire a mano).
+  Doppia chance, pareggio rimborsato e multigol sono calcolati dalle quote di 1X2 e Under/Over e non costano nulla. Per spendere meno, togli una voce da `extraMarkets` in `site/config.js` (ognuna vale 40–50 crediti al mese). Se restano meno di 100 crediti le altre scommesse non si scaricano più fino al mese dopo, così quote e risultati continuano; se i crediti finiscono del tutto, quote e risultati si fermano (i risultati si possono sempre inserire a mano).
 - **Le quote delle altre scommesse non si aggiornano**: restano quelle scaricate circa due giorni prima della partita. Le linee con quote troppo basse o date da un solo bookmaker non vengono proposte.
+- **Le quote del multigol sono stimate**, non di un bookmaker: un modello ricava i gol attesi di ogni squadra da 1X2 e Under/Over 2.5. Sulle partite vere controllate lo scarto dalle quote reali è di pochi punti percentuali per le fasce probabili e cresce su quelle improbabili: per questo le fasce con quota stimata sopra 6 non vengono proposte.
 - **Chi guarda senza link d'invito** può leggere i dati da GitHub al massimo 60 volte l'ora per connessione: per questo il sito, senza invito, si aggiorna ogni 5 minuti invece che ogni 2. Se più persone guardano dalla stessa rete, o si ricarica la pagina di continuo, può comparire «GitHub non risponde… riprova fra poco». Chi ha il link d'invito non ha questo limite.
 - Gli orari di chiusura li decide l'orologio di GitHub: una giocata arrivata dopo il calcio d'inizio viene annullata subito.
 

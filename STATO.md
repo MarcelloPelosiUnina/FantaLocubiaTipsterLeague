@@ -119,7 +119,7 @@ registrazione, una giocata, controllo dei commit in `data/league.json`.
 - Da caricare su GitHub (dal sito, «Upload files»): `site/js/core/store.js`, `site/js/app.js`, `site/js/ui/views.js`,
   `site/css/style.css`, `tests/store.test.js`, `SPEC.md`. **Mai ricaricare `data/`** dalla copia locale: è vuota.
 
-## Più mercati (11 dicembre 2026) — PRONTO, DA CARICARE SU GITHUB
+## Più mercati (11 dicembre 2026) — PUBBLICATO
 
 Richiesta: più tipi di scommessa possibile, compatibili con i 500 crediti al mese. Progetto in SPEC.md, sezione «Più mercati».
 
@@ -135,12 +135,28 @@ Richiesta: più tipi di scommessa possibile, compatibili con i 500 crediti al me
   partita, 404 su evento inesistente costa 0; estrazione su 3 partite vere coerente; giro in Edge headless
   (dati di esempio + copia dei dati veri con GitHub finto) senza problemi; schermate guardate a 390 px chiaro/scuro
   e 1280 px.
-- **Non verificato**: l'Action vera con lo script nuovo, scritture vere di giocate sui mercati nuovi, telefoni veri.
+- **Verificato il 12 dicembre sul repository vero** (sola lettura): codice online uguale al locale; l'Action ha girato
+  con lo script nuovo e 7 partite hanno `odds.extra` vero; `creditsRemaining` 386.
+- **Non verificato**: scritture vere di giocate sui mercati nuovi, telefoni veri.
 - **File da caricare**: cartella `da-caricare/` nella radice del progetto (in `.gitignore`); mai `data/`.
 - **Scoperto**: GitHub esegue l'Action ~2 volte al giorno invece che ogni 30 minuti (20 esecuzioni in 9 giorni):
   i risultati arrivano con 10–16 ore di ritardo. Possibile rimedio non applicato: cron su minuti meno affollati
   (es. `13,43 * * * *`) in `.github/workflows/aggiorna.yml`.
 - Crediti all'11 dicembre: 414 su 500.
+
+## Multigol casa e ospite (12 dicembre 2026) — PRONTO, DA CARICARE SU GITHUB
+
+Richiesta: multigol casa/ospite con tutte le fasce tipiche, calcolato (nessuna API gratuita lo dà). SPEC.md, sezione «Multigol».
+
+- Quote stimate da 1X2 + Under/Over principale (Poisson, due bisezioni): 0 crediti, budget invariato.
+- Dieci fasce per squadra (1-2 … 4-5); si quotano solo fra 1,05 e 6: sulle code il modello regala
+  (verifica su 7 partite vere: Gol +1…+4%, Over 3.5 +1…+8%, Over 4.5 +13…+26%, Over 5.5 +70…+87%).
+- **Verificato dal revisore**: 141 test verdi (anche su copia della versione online + cartella da caricare);
+  modello JS uguale al riferimento Python sulle partite vere; giocata e chiusura provate su Lazio–AS Roma vera;
+  69 giocate vere invariate; giri in Edge headless senza problemi; schermate guardate (390 px e 1280 px).
+- **Non verificato**: quote vere del multigol con cui confrontare (non esiste fonte gratuita); scritture vere; telefoni veri.
+- **File da caricare**: `da-caricare/` (solo i file cambiati rispetto alla versione online del 12 dicembre); mai `data/`.
+- «Altre scommesse» passa a circa 45–55 opzioni per partita con le quote aggiuntive, 21–23 senza.
 
 ## Idee rimandate
 

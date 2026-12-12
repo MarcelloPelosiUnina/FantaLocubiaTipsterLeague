@@ -239,6 +239,8 @@ function more(m, mine, slip, state, c) {
   const fav = groups.some((g) => g.market === 'spreads' && g.options.some((o) => o.line === -1)) ? m.home : m.away;
   const help = {
     dnb: 'Se finisce in parità la puntata torna indietro.',
+    // ⁠: «1-3» non va a capo sul trattino
+    mgh: 'Vinci se la squadra segna un numero di gol dentro la fascia (1-⁠3: uno, due o tre gol). Quote stimate dall’1X2 e dall’Under/Over.',
     totals: 'Con una linea intera (1, 2, 3…) se i gol sono proprio quelli la puntata torna indietro.',
     spreads: `Al risultato si aggiunge l’handicap: ${fav} −1 vince se ${fav} vince con almeno 2 gol di scarto; con 1 gol di scarto la puntata torna indietro.`,
   };
@@ -251,6 +253,8 @@ function more(m, mine, slip, state, c) {
         pair.map((o) => box(o, o.pick === 'over' ? 'Over' : 'Under'))));
     }
     if (g.market === 'spreads') return byLine(g.options).map((pair) => h('div', { class: 'more-row' }, pair.map((o) => box(o))));
+    // multigol: nella casella solo la fascia, la squadra è nel titolo
+    if (g.market === 'mgh' || g.market === 'mga') return h('div', { class: 'more-grid' }, g.options.map((o) => box(o, o.pick)));
     return h('div', { class: g.market === 'score' ? 'more-grid' : 'more-row' }, g.options.map((o) => box(o)));
   };
 
@@ -505,6 +509,7 @@ function rules(state, c) {
       `Su ogni partita fai al massimo una giocata: 1 (vince la squadra di casa), X (pareggio), 2 (vince la squadra ospite), oppure Under o Over ${totalsLine} (gol totali sotto o sopra ${line}). Punti da ${minStake} a ${maxStake} unità: sono punti finti, non soldi.`),
     section('Altre scommesse',
       'Sotto le quote di ogni partita, «Altre scommesse» apre il resto: doppia chance (1X, 12, X2: vinci con uno dei due segni), pareggio rimborsato, Gol / No gol (segnano tutte e due le squadre oppure no), Under/Over su altre linee e handicap. La giocata resta una per partita: se ne scegli un’altra, prende il posto di quella di prima.',
+      'Multigol casa e multigol ospite: vinci se quella squadra segna un numero di gol dentro la fascia, estremi compresi (1-⁠3: uno, due o tre gol). Nessun bookmaker li quota: le quote sono stimate dall’1X2 e dall’Under/Over e le fasce troppo improbabili (quota stimata sopra 6) non si giocano.',
       'A volte la puntata torna indietro e la giocata vale zero: con il pareggio rimborsato se finisce pari; con l’handicap e con l’Under/Over su una linea intera se si finisce proprio sulla linea (Inter −1 e l’Inter vince 2–1, oppure Over 3 con 3 gol).',
       extraMarkets.length > 0 && `Le quote delle altre scommesse si scaricano una volta sola, circa ${extraHoursBefore} ore prima della partita; doppia chance e pareggio rimborsato si calcolano dall’1X2. In ogni caso vale la quota del momento in cui giochi.`),
     section('La quota resta quella del momento',
