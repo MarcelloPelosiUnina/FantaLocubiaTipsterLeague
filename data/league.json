@@ -116,6 +116,7 @@
     {"id":"christian__782e788027c3b83404872cc28710d661","playerId":"christian","playerName":"Christian","matchId":"782e788027c3b83404872cc28710d661","market":"mgh","pick":"2-5","line":null,"stake":3,"odds":1.79,"placedAt":"2026-12-13T08:45:32.138Z","updatedAt":"2026-12-13T08:45:32.138Z"},
     {"id":"christian__69e8360e54f526b39c6a48eb5082592d","playerId":"christian","playerName":"Christian","matchId":"69e8360e54f526b39c6a48eb5082592d","market":"mgh","pick":"2-5","line":null,"stake":4,"odds":1.56,"placedAt":"2026-12-13T08:45:47.822Z","updatedAt":"2026-12-13T08:45:47.822Z"},
     {"id":"razvan__a58eaac8980a07528ed33f8cca1c581b","playerId":"razvan","playerName":"razvan","matchId":"a58eaac8980a07528ed33f8cca1c581b","market":"btts","pick":"yes","line":null,"stake":10,"odds":1.81,"placedAt":"2026-12-13T11:34:36.713Z","updatedAt":"2026-12-13T11:34:36.713Z"},
-    {"id":"pipucho__39dfae8b536841370e74bd5579c9808b","playerId":"pipucho","playerName":"Pipucho","matchId":"39dfae8b536841370e74bd5579c9808b","market":"btts","pick":"yes","line":null,"stake":5,"odds":1.65,"placedAt":"2026-12-13T17:12:41.145Z","updatedAt":"2026-12-13T17:12:41.145Z"}
+    {"id":"pipucho__39dfae8b536841370e74bd5579c9808b","playerId":"pipucho","playerName":"Pipucho","matchId":"39dfae8b536841370e74bd5579c9808b","market":"btts","pick":"yes","line":null,"stake":5,"odds":1.65,"placedAt":"2026-12-13T17:12:41.145Z","updatedAt":"2026-12-13T17:12:41.145Z"},
+    {"id":"sugo-sandro__782e788027c3b83404872cc28710d661","playerId":"sugo-sandro","playerName":"Sugo sandro","matchId":"782e788027c3b83404872cc28710d661","market":"h2h","pick":"home","line":null,"stake":10,"odds":1.8,"placedAt":"2026-12-13T22:56:19.554Z","updatedAt":"2026-12-13T22:56:19.554Z"}
   ]
 }
