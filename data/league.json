@@ -4,7 +4,7 @@
     {"id":"della-c","name":"Della C","pinHash":"e942464b83b16ae360abdfeb29c8c9ded4fb196f32fdac20b13ca20b1384421f","createdAt":"2026-12-02T20:52:33.730Z"},
     {"id":"biancone","name":"Biancone","pinHash":"536256aef65dc7f590de3e2c3be392782026528ca926f9e4067d5b92464b363d","createdAt":"2026-12-02T21:01:48.547Z"},
     {"id":"michelangelo","name":"Michelangelo","pinHash":"7f0631c4e218d63d889c090b4ddb49c40c24392396987714f33cf1a7696b8864","createdAt":"2026-12-02T21:02:51.654Z"},
-    {"id":"christian","name":"Christian","pinHash":"a3ad3f6ed7201d5f9b3a87cbb4bfb2f2ea335e74b5a462fcb39a207a716c7789","createdAt":"2026-12-02T21:08:35.139Z"},
+    {"id":"christian","name":"Christian","pinHash":"","createdAt":"2026-12-02T21:08:35.139Z"},
     {"id":"guido","name":"Guido","pinHash":"e853e294828ed0da6d28b278be799ab416666c2936d4ecf193ecf61cf24cbab1","createdAt":"2026-12-03T11:23:47.365Z"},
     {"id":"sugo-sandro","name":"Sugo sandro","pinHash":"beaecb30d253e8e544126d8e9b2c032d7028bcdd8373e95016ef8a5ec5147eea","createdAt":"2026-12-03T12:56:29.110Z"},
     {"id":"pipucho","name":"Pipucho","pinHash":"3582642b4dbd7f901937e2e40eb142799ab1e3a733e9a2f381502c4f699dcb89","createdAt":"2026-12-04T19:04:38.344Z"},
