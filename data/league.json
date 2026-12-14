@@ -120,6 +120,7 @@
     {"id":"sugo-sandro__782e788027c3b83404872cc28710d661","playerId":"sugo-sandro","playerName":"Sugo sandro","matchId":"782e788027c3b83404872cc28710d661","market":"h2h","pick":"home","line":null,"stake":10,"odds":1.8,"placedAt":"2026-12-13T22:56:19.554Z","updatedAt":"2026-12-13T22:56:19.554Z"},
     {"id":"sugo-sandro__69e8360e54f526b39c6a48eb5082592d","playerId":"sugo-sandro","playerName":"Sugo sandro","matchId":"69e8360e54f526b39c6a48eb5082592d","market":"btts","pick":"yes","line":null,"stake":4,"odds":1.96,"placedAt":"2026-12-13T22:56:32.578Z","updatedAt":"2026-12-13T22:56:32.578Z"},
     {"id":"biancone__782e788027c3b83404872cc28710d661","playerId":"biancone","playerName":"Biancone","matchId":"782e788027c3b83404872cc28710d661","market":"btts","pick":"yes","line":null,"stake":6,"odds":1.63,"placedAt":"2026-12-14T01:42:29.251Z","updatedAt":"2026-12-14T01:42:29.251Z"},
-    {"id":"biancone__69e8360e54f526b39c6a48eb5082592d","playerId":"biancone","playerName":"Biancone","matchId":"69e8360e54f526b39c6a48eb5082592d","market":"totals","pick":"over","line":2.5,"stake":5,"odds":1.68,"placedAt":"2026-12-14T01:42:49.286Z","updatedAt":"2026-12-14T01:42:49.286Z"}
+    {"id":"biancone__69e8360e54f526b39c6a48eb5082592d","playerId":"biancone","playerName":"Biancone","matchId":"69e8360e54f526b39c6a48eb5082592d","market":"totals","pick":"over","line":2.5,"stake":5,"odds":1.68,"placedAt":"2026-12-14T01:42:49.286Z","updatedAt":"2026-12-14T01:42:49.286Z"},
+    {"id":"razvan__782e788027c3b83404872cc28710d661","playerId":"razvan","playerName":"razvan","matchId":"782e788027c3b83404872cc28710d661","market":"mgh","pick":"3-4","line":null,"stake":4,"odds":4.05,"placedAt":"2026-12-14T01:43:12.758Z","updatedAt":"2026-12-14T01:43:12.758Z"}
   ]
 }
