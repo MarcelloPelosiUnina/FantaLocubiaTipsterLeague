@@ -124,6 +124,7 @@
     {"id":"razvan__782e788027c3b83404872cc28710d661","playerId":"razvan","playerName":"razvan","matchId":"782e788027c3b83404872cc28710d661","market":"totals","pick":"over","line":3.5,"stake":10,"odds":2.62,"placedAt":"2026-12-14T01:44:42.705Z","updatedAt":"2026-12-14T01:44:42.705Z"},
     {"id":"razvan__69e8360e54f526b39c6a48eb5082592d","playerId":"razvan","playerName":"razvan","matchId":"69e8360e54f526b39c6a48eb5082592d","market":"spreads","pick":"home","line":-2.5,"stake":5,"odds":3.77,"placedAt":"2026-12-14T01:45:25.485Z","updatedAt":"2026-12-14T01:45:25.485Z"},
     {"id":"pipucho__69e8360e54f526b39c6a48eb5082592d","playerId":"pipucho","playerName":"Pipucho","matchId":"69e8360e54f526b39c6a48eb5082592d","market":"h2h","pick":"draw","line":null,"stake":1,"odds":4.97,"placedAt":"2026-12-14T19:38:21.305Z","updatedAt":"2026-12-14T19:38:21.305Z"},
-    {"id":"michelangelo__b857ec611e5bcede079ed808e01ddc22","playerId":"michelangelo","playerName":"Michelangelo","matchId":"b857ec611e5bcede079ed808e01ddc22","market":"h2h","pick":"draw","line":null,"stake":2,"odds":3.63,"placedAt":"2026-12-18T22:34:43.460Z","updatedAt":"2026-12-18T22:34:43.460Z"}
+    {"id":"michelangelo__b857ec611e5bcede079ed808e01ddc22","playerId":"michelangelo","playerName":"Michelangelo","matchId":"b857ec611e5bcede079ed808e01ddc22","market":"h2h","pick":"draw","line":null,"stake":2,"odds":3.63,"placedAt":"2026-12-18T22:34:43.460Z","updatedAt":"2026-12-18T22:34:43.460Z"},
+    {"id":"michelangelo__63ec986b44f57f7b3ac8236fcb1f5436","playerId":"michelangelo","playerName":"Michelangelo","matchId":"63ec986b44f57f7b3ac8236fcb1f5436","market":"h2h","pick":"draw","line":null,"stake":2,"odds":3.47,"placedAt":"2026-12-18T22:34:48.965Z","updatedAt":"2026-12-18T22:34:48.965Z"}
   ]
 }
