@@ -1,5 +1,5 @@
 {
-  "oddsFetchedAt": "2026-12-24T14:30:02Z",
+  "oddsFetchedAt": "2026-12-25T00:26:32Z",
   "scoresFetchedAt": "2026-12-20T22:56:47Z",
   "matches": [
     {"id":"7a3763ed676aa657abff78f841bb851c","home":"Bologna","away":"AS Roma","commence":"2026-12-04T19:45:00Z","status":"finished","score":{"home":1,"away":0},"odds":{"h2h":{"home":4.28,"draw":3.56,"away":1.85},"totals":{"line":2.5,"over":1.82,"under":1.99}}},
